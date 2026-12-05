@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+/* Palette carried over from the Weekly Notes desktop app. */
+@theme {
+  --color-bg: #f6f3ee;
+  --color-card: #ffffff;
+  --color-ink: #2b2a28;
+  --color-muted: #8e8a84;
+  --color-faint: #b5b0a8;
+  --color-line: #e9e5df;
+  --color-accent: #3a8f5c;
+  --color-track: #ece8e2;
+  --color-danger: #c0533f;
+  --color-hover: #f4f1ec;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-card;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-accent;
+  }
+  .btn-primary {
+    @apply rounded-lg bg-accent px-4 py-2 font-medium text-white transition hover:opacity-90 disabled:opacity-50;
+  }
+  .btn {
+    @apply rounded-lg border border-line bg-card px-3 py-1.5 text-sm transition hover:bg-hover;
+  }
+}
