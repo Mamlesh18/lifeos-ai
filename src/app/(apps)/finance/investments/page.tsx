@@ -9,11 +9,13 @@ import { Kpi, PageHeader, Progress, Section } from "@/components/ui";
 import { timeAgo } from "@/lib/dates";
 import { ASSET_COLOR, ASSETS, KIND_LABEL, type Asset, type Holding } from "@/lib/finance/invest";
 import HoldingDialog from "../_components/HoldingDialog";
+import { StatementCard, UpstoxCard, type UpstoxState } from "../_components/InvestSources";
 
 type Data = {
   holdings: Holding[];
-  upstox: { configured: boolean; connected: boolean; expires: string | null; lastSyncAt: string | null; lastError: string | null };
+  upstox: UpstoxState;
   navAt: string | null;
+  statementAsOf: string | null;
   navError: string | null;
 };
 
@@ -36,6 +38,7 @@ function InvestmentsView() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Holding | "new" | null>(null);
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/finance/investments", { cache: "no-store" });
@@ -51,7 +54,9 @@ function InvestmentsView() {
   useEffect(() => {
     const u = params.get("upstox");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- show the result of the Upstox redirect once
-    if (u && u !== "ok") setError(u === "invalid" ? "Upstox login expired. Try again." : "Upstox login worked but holdings could not be read. Try Refresh.");
+    if (u === "ok") setNotice(`Upstox connected: ${params.get("count") ?? 0} holdings synced with live prices.`);
+    else if (u === "nocreds") setError("Set up Upstox first (API key and secret).");
+    else if (u) setError(u === "invalid" ? "Upstox login expired. Try again." : "Upstox login worked but holdings could not be read. Try Refresh.");
   }, [params]);
 
   const refresh = async () => {
@@ -97,6 +102,32 @@ function InvestmentsView() {
   const equityShare = share(byAsset.find((x) => x.asset === "Equity")?.value ?? 0, total);
 
   const up = data.upstox;
+  const manualCount = hs.filter((h) => h.source === "manual").length;
+  const sources = (
+    <div className="mt-3">
+      <div className="eyebrow mb-2">Sources</div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <UpstoxCard state={up} onChanged={load} />
+        <StatementCard
+          asOf={data.statementAsOf}
+          onImported={async (msg) => {
+            setNotice(msg);
+            await load();
+          }}
+        />
+        <div className="card flex flex-col p-4">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow">Manual</span>
+            <span className="text-xs text-muted">{manualCount} holdings</span>
+          </div>
+          <p className="mt-2 flex-1 text-sm text-muted">Digital gold, smallcase, crypto and anything else without an API. Update the value from the app now and then.</p>
+          <div className="mt-3">
+            <button className="btn-primary" onClick={() => setEditing("new")}><Icon name="plus" size={15} /> Add holding</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div>
@@ -125,9 +156,16 @@ function InvestmentsView() {
         }
       />
       <ErrorBanner error={error || (up.lastError ? `Upstox: ${up.lastError}` : "")} onClose={() => setError("")} />
+      {notice && (
+        <div className="mb-3 flex justify-between gap-3 rounded-lg border border-accent/20 bg-accent-soft px-4 py-2.5 text-sm text-accent">
+          <span>{notice}</span>
+          <button onClick={() => setNotice("")} aria-label="Dismiss"><Icon name="x" size={14} /></button>
+        </div>
+      )}
 
+      {!hs.length && sources}
       {!hs.length && (
-        <Section>
+        <Section className="mt-3">
           <p className="text-sm text-muted">No investments yet. Add Paytm Gold, smallcase or any holding with “Add”, log in to Upstox, or import a CAS statement.</p>
         </Section>
       )}
@@ -202,6 +240,8 @@ function InvestmentsView() {
               )}
             </Section>
           </div>
+
+          {sources}
 
           <div className="mt-3 space-y-3">
             {platforms.map((p) => (

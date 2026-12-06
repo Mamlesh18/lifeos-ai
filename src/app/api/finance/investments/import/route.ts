@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { fin } from "@/lib/finance/db";
-import { cleanHolding, refreshNavs } from "@/lib/finance/investSync";
+import { cleanHolding, importStatement } from "@/lib/finance/investSync";
 
-// POST { holdings: Holding[] } with source "cas": replaces every statement-imported holding
-// (a newer statement supersedes the older one). Upstox and manual holdings are left alone.
+// POST { asOf, statementTotal?, holdings: Holding[] } (source "cas"): replaces the previously
+// imported statement. Upstox and manual holdings are left alone; hand-corrected costs are kept.
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const raw: unknown[] = Array.isArray(body?.holdings) ? body.holdings : [];
@@ -11,16 +10,8 @@ export async function POST(request: Request) {
   if (!list.length || list.some((h) => !h || h.source !== "cas")) {
     return NextResponse.json({ error: "Expected { holdings } with source 'cas'" }, { status: 400 });
   }
-  const { holdings } = await fin();
-  // Funds already tracked live via Upstox are skipped.
-  const live = new Set((await holdings.find({ source: "upstox" }, { projection: { isin: 1 } }).toArray()).map((h) => h.isin));
-  const upstoxOn = live.size > 0;
-  const keep = list.filter((h) => !(h!.isin && live.has(h!.isin)) && !(upstoxOn && h!.platform === "Upstox"));
-  await holdings.deleteMany({ source: "cas" });
-  for (const h of keep) {
-    const { id, ...rest } = h!;
-    await holdings.updateOne({ _id: id }, { $set: rest }, { upsert: true });
-  }
-  const nav = await refreshNavs(true).catch((e) => ({ error: (e as Error).message }));
-  return NextResponse.json({ ok: true, imported: keep.length, skipped: list.length - keep.length, nav });
+  const asOf = typeof body?.asOf === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.asOf) ? body.asOf : list[0]!.asOf;
+  const total = typeof body?.statementTotal === "number" ? body.statementTotal : null;
+  const r = await importStatement(list as NonNullable<(typeof list)[number]>[], asOf, total);
+  return NextResponse.json({ ok: true, ...r });
 }

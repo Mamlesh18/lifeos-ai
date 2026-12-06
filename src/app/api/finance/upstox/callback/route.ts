@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fin } from "@/lib/finance/db";
 import { encrypt, readState } from "@/lib/finance/google";
 import { upstoxExchange, upstoxExpiry } from "@/lib/finance/invest";
-import { syncUpstox } from "@/lib/finance/investSync";
+import { syncUpstox, upstoxCreds } from "@/lib/finance/investSync";
 
 export const maxDuration = 60;
 
@@ -14,7 +14,9 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   if (!state || state.clientIndex !== 0 || !code) return back("upstox=invalid");
   try {
-    const token = await upstoxExchange(code, origin);
+    const creds = await upstoxCreds();
+    if (!creds) return back("upstox=nocreds");
+    const token = await upstoxExchange(creds, code, origin);
     await (await fin()).meta.updateOne({ _id: "upstox" }, { $set: { token: encrypt(token), expires: upstoxExpiry(), lastError: null } }, { upsert: true });
     const r = await syncUpstox();
     return back(r.status === "ok" ? `upstox=ok&count=${r.count}` : "upstox=failed");

@@ -38,6 +38,8 @@ export type Holding = {
   value: number;
   asOf: string; // date of the price, "YYYY-MM-DD"
   priceSource?: "cas" | "amfi" | "upstox" | "manual";
+  statementCost?: number | null; // cost as printed in the last statement
+  costEdited?: boolean; // you corrected the cost by hand; later statements only add new money
 };
 
 /** Best guess of asset class from the security / scheme name. */
@@ -80,28 +82,26 @@ export async function amfiNavs(): Promise<Map<string, { nav: number; date: strin
 
 export const UPSTOX_REDIRECT_PATH = "/api/finance/upstox/callback";
 
-export function upstoxConfigured() {
-  return Boolean(process.env.UPSTOX_API_KEY && process.env.UPSTOX_API_SECRET);
-}
+export type UpstoxCreds = { apiKey: string; apiSecret: string };
 
-export function upstoxAuthUrl(origin: string, state: string) {
+export function upstoxAuthUrl(creds: UpstoxCreds, origin: string, state: string) {
   const p = new URLSearchParams({
     response_type: "code",
-    client_id: process.env.UPSTOX_API_KEY!,
+    client_id: creds.apiKey,
     redirect_uri: origin + UPSTOX_REDIRECT_PATH,
     state,
   });
   return `https://api.upstox.com/v2/login/authorization/dialog?${p}`;
 }
 
-export async function upstoxExchange(code: string, origin: string): Promise<string> {
+export async function upstoxExchange(creds: UpstoxCreds, code: string, origin: string): Promise<string> {
   const res = await fetch("https://api.upstox.com/v2/login/authorization/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body: new URLSearchParams({
       code,
-      client_id: process.env.UPSTOX_API_KEY!,
-      client_secret: process.env.UPSTOX_API_SECRET!,
+      client_id: creds.apiKey,
+      client_secret: creds.apiSecret,
       redirect_uri: origin + UPSTOX_REDIRECT_PATH,
       grant_type: "authorization_code",
     }),

@@ -35,7 +35,20 @@ export type BalanceDoc = {
 
 export type HoldingDoc = Omit<Holding, "id"> & { _id: string };
 /** Single settings documents: "upstox" (encrypted access token + expiry), "investments" (last NAV refresh). */
-export type MetaDoc = { _id: string; token?: string | null; expires?: Date | null; lastSyncAt?: Date | null; lastError?: string | null; navAt?: Date | null };
+export type MetaDoc = {
+  _id: string;
+  // "upstox": app credentials (secret encrypted) + the day's access token (encrypted)
+  apiKey?: string | null;
+  apiSecret?: string | null;
+  token?: string | null;
+  expires?: Date | null;
+  lastSyncAt?: Date | null;
+  lastError?: string | null;
+  // "investments"
+  navAt?: Date | null;
+  statementAsOf?: string | null;
+  statementTotal?: number | null;
+};
 
 export async function fin() {
   const db = (await connectDB()).connection.db!;

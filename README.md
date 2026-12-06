@@ -49,10 +49,12 @@ A payment that arrives by both SMS and email is saved once. SMS that look like t
 `/finance/investments` combines:
 
 - **Upstox** (live): create an app at https://account.upstox.com/developer/apps with redirect URL
-  `https://<your-site>/api/finance/upstox/callback`, set `UPSTOX_API_KEY` / `UPSTOX_API_SECRET`, then use
-  "Log in to Upstox". Upstox tokens expire at 3:30 AM IST, so log in again on days you want fresh stock prices.
-- **CAS statement** (CDSL/CAMS/KFin): `POST /api/finance/investments/import` with `{ holdings: [...] }`
-  (source `"cas"`) replaces the previously imported statement. Keep statements in `cams/`, which is gitignored.
+  `https://<your-site>/api/finance/upstox/callback`, then on the page use Sources → Upstox → Set up (key and
+  secret are stored encrypted; `UPSTOX_API_KEY` / `UPSTOX_API_SECRET` env vars also work). Upstox tokens expire
+  at 3:30 AM IST, so log in again on days you want fresh stock prices.
+- **CAS statement**: upload the monthly CDSL consolidated statement PDF (password-protected ones too). It is
+  parsed in memory (never stored), previewed, then replaces the previous statement's holdings. Costs you
+  corrected by hand are kept. Local copies belong in `cams/`, which is gitignored.
 - **Manual** holdings (digital gold, smallcase, crypto) added on the page.
 
 Mutual funds and ETFs with an ISIN are re-priced from AMFI's public NAV file at most every 6 hours.

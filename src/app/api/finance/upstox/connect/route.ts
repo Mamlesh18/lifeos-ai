@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { makeState } from "@/lib/finance/google";
-import { upstoxAuthUrl, upstoxConfigured } from "@/lib/finance/invest";
+import { upstoxAuthUrl } from "@/lib/finance/invest";
+import { upstoxCreds } from "@/lib/finance/investSync";
 
 // /api/finance/upstox/connect -> Upstox login (the token it gives lasts until 3:30 AM IST).
-export function GET(request: NextRequest) {
-  if (!upstoxConfigured()) return NextResponse.json({ error: "UPSTOX_API_KEY / UPSTOX_API_SECRET are not set" }, { status: 400 });
-  return NextResponse.redirect(upstoxAuthUrl(request.nextUrl.origin, makeState(0)));
+export async function GET(request: NextRequest) {
+  const creds = await upstoxCreds();
+  if (!creds) return NextResponse.redirect(`${request.nextUrl.origin}/finance/investments?upstox=nocreds`);
+  return NextResponse.redirect(upstoxAuthUrl(creds, request.nextUrl.origin, makeState(0)));
 }

@@ -1,5 +1,6 @@
 import { fin, type HoldingDoc } from "./db";
 import { decrypt } from "./google";
+import type { UpstoxCreds } from "./invest";
 import { amfiNavs, ASSETS, KINDS, round2, upstoxHoldings, type Holding } from "./invest";
 
 const NAV_EVERY_MS = 6 * 3600_000;
@@ -53,6 +54,42 @@ export async function syncUpstox(): Promise<{ status: "ok"; count: number } | { 
     await meta.updateOne({ _id: "upstox" }, { $set: { lastError: msg } });
     return { status: "login", error: msg };
   }
+}
+
+/** Upstox app credentials: env vars win, else the ones saved on the Investments page. */
+export async function upstoxCreds(): Promise<UpstoxCreds | null> {
+  if (process.env.UPSTOX_API_KEY && process.env.UPSTOX_API_SECRET) return { apiKey: process.env.UPSTOX_API_KEY, apiSecret: process.env.UPSTOX_API_SECRET };
+  const m = await (await fin()).meta.findOne({ _id: "upstox" });
+  if (!m?.apiKey || !m.apiSecret) return null;
+  return { apiKey: m.apiKey, apiSecret: decrypt(m.apiSecret) };
+}
+
+/**
+ * Replace all statement holdings with a new statement's. Costs you corrected by hand are kept,
+ * plus any new money the statement shows since (statement cost now minus statement cost then).
+ */
+export async function importStatement(list: Holding[], asOf: string, statementTotal: number | null) {
+  const { holdings, meta } = await fin();
+  const live = await holdings.find({ source: "upstox" }, { projection: { isin: 1 } }).toArray();
+  const liveIsins = new Set(live.map((h) => h.isin));
+  const upstoxOn = live.length > 0;
+  const keep = list.filter((h) => !(h.isin && liveIsins.has(h.isin)) && !(upstoxOn && h.platform === "Upstox"));
+  const old = await holdings.find({ source: "cas" }).toArray();
+  const edited = new Map(old.filter((h) => h.costEdited).map((h) => [`${h.platform}|${h.isin}`, h]));
+  await holdings.deleteMany({ source: "cas" });
+  for (const h of keep) {
+    const prev = edited.get(`${h.platform}|${h.isin}`);
+    const { id, ...rest } = h;
+    rest.statementCost = h.invested ?? null;
+    if (prev) {
+      rest.invested = round2((prev.invested ?? 0) + Math.max(0, (h.invested ?? 0) - (prev.statementCost ?? 0)));
+      rest.costEdited = true;
+    }
+    await holdings.updateOne({ _id: id }, { $set: rest }, { upsert: true });
+  }
+  await meta.updateOne({ _id: "investments" }, { $set: { statementAsOf: asOf, statementTotal } }, { upsert: true });
+  const nav = await refreshNavs(true).catch((e) => ({ error: (e as Error).message }));
+  return { imported: keep.length, skipped: list.length - keep.length, nav };
 }
 
 /** Validate a holding sent by the client or an import. */
