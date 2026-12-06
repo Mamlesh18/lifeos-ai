@@ -6,13 +6,12 @@ import { Suspense } from "react";
 import DateHeader, { ErrorBanner } from "@/components/DateHeader";
 import Icon from "@/components/Icon";
 import NumberInput from "@/components/NumberInput";
-import { Kpi, Progress, Section } from "@/components/ui";
-import { fromKey, isDateKey, todayKey } from "@/lib/dates";
+import { Kpi, Progress, Section, Segmented, WeekHeader } from "@/components/ui";
+import { isDateKey, todayKey, weekKeys } from "@/lib/dates";
 import * as G from "@/lib/gym";
 import type { GymDay } from "@/lib/gym";
 import { useDocs } from "@/lib/useDocs";
-
-const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+import GymWeek, { MuscleMatrix } from "./_components/GymWeek";
 
 export default function GymPage() {
   return (
@@ -29,12 +28,34 @@ function GymView() {
   const today = todayKey();
   const qd = params.get("date");
   const date = isDateKey(qd) ? qd : today;
+  const view = params.get("view") === "week" ? "week" : "day";
 
   if (!items) return <p className="text-muted">{error || "Loading…"}</p>;
 
   const day = G.normalizeDay(items[date]);
   const steps = day.steps ?? 0;
   const go = (d: string) => router.replace(d === today ? "/gym" : `/gym?date=${d}`, { scroll: false });
+  const goWeek = (d: string) => router.replace(`/gym?view=week${weekKeys(d).includes(today) ? "" : `&date=${d}`}`, { scroll: false });
+  const viewSwitch = (
+    <Segmented
+      options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]}
+      value={view}
+      onChange={(v) => (v === "week" ? goWeek(date) : go(date))}
+    />
+  );
+
+  if (view === "week") {
+    return (
+      <div>
+        <WeekHeader eyebrow="Gym" week={weekKeys(date)} today={today} onGo={goWeek}>
+          {viewSwitch}
+          <Link href="/gym/history" className="btn h-9">History</Link>
+        </WeekHeader>
+        <ErrorBanner error={error} onClose={clearError} />
+        <GymWeek items={items} week={weekKeys(date)} today={today} onOpen={go} />
+      </div>
+    );
+  }
 
   const update = (fn: (d: GymDay) => void) => {
     const next = structuredClone(day);
@@ -50,7 +71,6 @@ function GymView() {
   const count = (m: string) => weekDays.filter((d) => d.muscles.includes(m)).length;
   const daysTrained = weekDays.filter((d) => d.muscles.length).length;
   const covered = G.MUSCLES.filter((m) => count(m) > 0);
-  const missing = G.MUSCLES.filter((m) => count(m) === 0);
 
   const lastLabel = (m: string) => {
     const k = G.lastTrained(items, m, date);
@@ -62,6 +82,7 @@ function GymView() {
   return (
     <div>
       <DateHeader eyebrow="Gym" date={date} today={today} onGo={go} saving={saving}>
+        {viewSwitch}
         <Link href="/gym/history" className="btn h-9">History</Link>
       </DateHeader>
       <ErrorBanner error={error} onClose={clearError} />
@@ -137,61 +158,7 @@ function GymView() {
         </Section>
       )}
 
-      <Section
-        className="mt-3"
-        title="This week"
-        right={<span className="num text-xs text-muted">{covered.length}/{G.MUSCLES.length} muscles · {daysTrained} days</span>}
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[30rem] text-sm">
-            <thead>
-              <tr>
-                <th className="w-24 py-1.5 text-left text-[11px] font-semibold tracking-wider text-faint uppercase">Muscle</th>
-                {week.map((k, i) => (
-                  <th key={k} className="py-1.5 text-center">
-                    <button
-                      type="button"
-                      onClick={() => go(k)}
-                      className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold tracking-wider uppercase ${k === date ? "bg-ink text-white" : k === today ? "text-accent" : "text-faint hover:text-ink"}`}
-                    >
-                      {DOW[i]} <span className="num font-normal">{fromKey(k).getDate()}</span>
-                    </button>
-                  </th>
-                ))}
-                <th className="w-12 py-1.5 text-right text-[11px] font-semibold tracking-wider text-faint uppercase">Days</th>
-              </tr>
-            </thead>
-            <tbody>
-              {G.MUSCLES.map((m) => {
-                const n = count(m);
-                return (
-                  <tr key={m} className="border-t border-line">
-                    <td className={`py-2 font-medium ${n ? "" : "text-muted"}`}>{m}</td>
-                    {weekDays.map((d) => (
-                      <td key={d.key} className="py-2 text-center">
-                        <span
-                          title={`${m} · ${d.key}`}
-                          className={`mx-auto block h-5 w-5 rounded-md ${d.muscles.includes(m) ? "bg-accent" : d.key > today ? "border border-dashed border-line" : "bg-track"}`}
-                        />
-                      </td>
-                    ))}
-                    <td className={`num py-2 text-right font-semibold ${n ? "" : "text-faint"}`}>{n}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="mt-3 text-sm">
-          {missing.length ? (
-            <span className="text-muted">
-              Not trained yet this week: <span className="font-medium text-ink">{missing.join(", ")}</span>
-            </span>
-          ) : (
-            <span className="font-medium text-accent">Every muscle trained this week.</span>
-          )}
-        </div>
-      </Section>
+      <MuscleMatrix className="mt-3" items={items} week={week} selected={date} today={today} onOpen={go} />
     </div>
   );
 }

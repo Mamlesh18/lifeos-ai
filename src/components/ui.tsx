@@ -1,4 +1,5 @@
 // Shared layout pieces: page header, section card, KPI tile, progress bar and ring.
+import { addDays, fmtWeek } from "@/lib/dates";
 import Icon, { type IconName } from "./Icon";
 
 export function PageHeader({
@@ -163,5 +164,45 @@ export function PeriodNav({ label, onPrev, onNext, prevLabel, nextLabel }: { lab
         <Icon name="chevronRight" size={16} />
       </button>
     </div>
+  );
+}
+
+/** Small segmented switch, e.g. Day | Week. */
+export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="flex h-9 items-center rounded-lg bg-track p-0.5 text-sm" role="tablist">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`h-8 rounded-md px-3 font-medium transition ${value === o.value ? "bg-card text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Header for week views: title "This week" / "Dec 1 – 7", ‹ › week switcher and extra actions. */
+export function WeekHeader({ eyebrow, week, today, onGo, children }: { eyebrow: string; week: string[]; today: string; onGo: (dayInWeek: string) => void; children?: React.ReactNode }) {
+  const current = week.includes(today);
+  const last = week.includes(addDays(today, -7));
+  return (
+    <PageHeader
+      eyebrow={eyebrow}
+      title={current ? "This week" : last ? "Last week" : `Week of ${fmtWeek(week[0])}`}
+      subtitle={`${fmtWeek(week[0])} · Monday to Sunday`}
+      actions={
+        <>
+          {children}
+          <PeriodNav label={fmtWeek(week[0])} onPrev={() => onGo(addDays(week[0], -7))} onNext={() => onGo(addDays(week[0], 7))} prevLabel="Previous week" nextLabel="Next week" />
+          {!current && <button className="btn h-9" onClick={() => onGo(today)}>This week</button>}
+        </>
+      }
+    />
   );
 }

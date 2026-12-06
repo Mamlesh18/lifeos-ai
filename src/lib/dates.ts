@@ -52,3 +52,21 @@ export function timeAgo(iso: string | null) {
   if (h < 24) return `${h} h ago`;
   return `${Math.round(h / 24)} d ago`;
 }
+
+/** The 7 day keys (Monday → Sunday) of the week containing `key`. */
+export function weekKeys(key: string) {
+  const dow = (fromKey(key).getDay() + 6) % 7; // Mon = 0
+  const start = addDays(key, -dow);
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+/** "Dec 1 – 7" or "Nov 30 – Dec 6" for a week's first key. */
+export function fmtWeek(start: string) {
+  const end = addDays(start, 6);
+  const a = fromKey(start);
+  const b = fromKey(end);
+  return a.getMonth() === b.getMonth() ? `${MON[a.getMonth()]} ${a.getDate()} – ${b.getDate()}` : `${shortDate(start)} – ${shortDate(end)}`;
+}
+
+/** Short weekday name, e.g. "Mon". */
+export const dow = (key: string) => DOW[fromKey(key).getDay()];

@@ -8,12 +8,18 @@ const TIME = /^\d{2}:\d{2}$/;
 const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
 const isCategory = (c: unknown): c is string => typeof c === "string" && (CATEGORIES as readonly string[]).includes(c);
 
-// GET ?month=YYYY-MM -> transactions of that month (newest first), plus known account names.
+// GET ?month=YYYY-MM or ?from=YYYY-MM-DD&to=YYYY-MM-DD -> transactions (newest first), plus known account names.
 export async function GET(request: NextRequest) {
-  const month = request.nextUrl.searchParams.get("month");
-  if (!month || !MONTH.test(month)) return bad("month=YYYY-MM required");
+  const sp = request.nextUrl.searchParams;
+  const month = sp.get("month");
+  const from = sp.get("from");
+  const to = sp.get("to");
+  let range: { $gte: string; $lte: string };
+  if (month && MONTH.test(month)) range = { $gte: `${month}-01`, $lte: `${month}-31` };
+  else if (from && to && DAY.test(from) && DAY.test(to) && from <= to) range = { $gte: from, $lte: to };
+  else return bad("month=YYYY-MM or from/to=YYYY-MM-DD required");
   const { txns } = await fin();
-  const list = await txns.find({ day: { $gte: `${month}-01`, $lte: `${month}-31` } }).sort({ ts: -1 }).toArray();
+  const list = await txns.find({ day: range }).sort({ ts: -1 }).toArray();
   const accounts = (await txns.distinct("account")).sort();
   return NextResponse.json({ txns: list.map(toTxn), accounts });
 }

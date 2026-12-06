@@ -1,7 +1,7 @@
 // Gym tracker: one GymDay per calendar day ("YYYY-MM-DD"). You tick the muscles you trained
 // and log steps; older days may still carry exercises/cardio from the previous version.
 
-import { addDays, fromKey } from "./dates";
+import { fromKey, weekKeys } from "./dates";
 
 export type GymDay = {
   muscles: string[];
@@ -41,11 +41,7 @@ export const isEmptyDay = (d: GymDay) => !d.muscles.length && !d.steps && !d.not
 export const trained = (d: Partial<GymDay> | undefined) => normalizeDay(d).muscles.length > 0;
 
 /** Monday of the week containing `key`, plus its 7 day keys. */
-export function weekOf(key: string) {
-  const dow = (fromKey(key).getDay() + 6) % 7; // Mon = 0
-  const start = addDays(key, -dow);
-  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
-}
+export const weekOf = weekKeys;
 
 /** Most recent day on or before `before` that this muscle was trained. */
 export function lastTrained(days: Record<string, GymDay>, muscle: string, before: string) {

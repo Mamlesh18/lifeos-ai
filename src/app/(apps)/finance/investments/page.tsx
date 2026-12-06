@@ -178,7 +178,7 @@ function InvestmentsView() {
             <Kpi
               label="Gain / loss"
               icon="arrowUp"
-              value={<span className={gain >= 0 ? "text-accent" : "text-danger"}>{(gain >= 0 ? "+" : "−") + rupees(Math.abs(gain)).slice(1)}</span>}
+              value={<span className={gain >= 0 ? "text-accent" : "text-danger"}>{(gain >= 0 ? "+" : "−") + rupees(Math.abs(gain))}</span>}
               hint={invested > 0 ? `${pct(share(gain, invested))} on holdings with cost` : "Add costs to see gains"}
             />
             <Kpi label="Equity share" icon="list" value={`${equityShare.toFixed(0)}%`} hint={`${hs.length} holdings · ${platforms.length} places`} />
@@ -279,7 +279,7 @@ function InvestmentsView() {
                             <td className={`num px-4 py-2.5 text-right sm:px-5 ${g == null ? "text-faint" : g >= 0 ? "text-accent" : "text-danger"}`}>
                               {g == null ? "–" : (
                                 <>
-                                  {(g >= 0 ? "+" : "−") + rupees(Math.abs(g)).slice(1)}
+                                  {(g >= 0 ? "+" : "−") + rupees(Math.abs(g))}
                                   <div className="text-xs">{pct(share(g, h.invested!))}</div>
                                 </>
                               )}

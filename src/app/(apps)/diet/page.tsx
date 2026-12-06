@@ -7,12 +7,13 @@ import DateHeader, { ErrorBanner } from "@/components/DateHeader";
 import Icon from "@/components/Icon";
 import Modal from "@/components/Modal";
 import NumberInput from "@/components/NumberInput";
-import { Ring, Section } from "@/components/ui";
-import { addDays, fmtDay, isDateKey, todayKey } from "@/lib/dates";
+import { Ring, Section, Segmented, WeekHeader } from "@/components/ui";
+import { addDays, fmtDay, isDateKey, todayKey, weekKeys } from "@/lib/dates";
 import * as D from "@/lib/diet";
 import type { DietDay, Entry, Food, Goals, Meal } from "@/lib/diet";
 import { useDocs } from "@/lib/useDocs";
 import AddFoodDialog from "./_components/AddFoodDialog";
+import DietWeek from "./_components/DietWeek";
 import FoodForm, { type FoodFormValue } from "./_components/FoodForm";
 import GoalsDialog from "./_components/GoalsDialog";
 
@@ -57,6 +58,7 @@ function DietView() {
   const today = todayKey();
   const qd = params.get("date");
   const date = isDateKey(qd) ? qd : today;
+  const view = params.get("view") === "week" ? "week" : "day";
   const [adding, setAdding] = useState<Meal | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const [goalsOpen, setGoalsOpen] = useState(false);
@@ -72,6 +74,26 @@ function DietView() {
   const tot = D.totals(day.entries);
   const yesterday = D.normalizeDay(allDays[addDays(date, -1)]);
   const go = (d: string) => router.replace(d === today ? "/diet" : `/diet?date=${d}`, { scroll: false });
+  const goWeek = (d: string) => router.replace(`/diet?view=week${weekKeys(d).includes(today) ? "" : `&date=${d}`}`, { scroll: false });
+  const viewSwitch = (
+    <Segmented
+      options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]}
+      value={view}
+      onChange={(v) => (v === "week" ? goWeek(date) : go(date))}
+    />
+  );
+
+  if (view === "week") {
+    return (
+      <div>
+        <WeekHeader eyebrow="Diet" week={weekKeys(date)} today={today} onGo={goWeek}>
+          {viewSwitch}
+        </WeekHeader>
+        <ErrorBanner error={error} onClose={days.clearError} />
+        <DietWeek week={weekKeys(date)} days={allDays} goals={goals} today={today} onOpen={go} />
+      </div>
+    );
+  }
 
   const update = (fn: (d: DietDay) => void) => {
     const next = structuredClone(day);
@@ -120,6 +142,7 @@ function DietView() {
   return (
     <div className="mx-auto max-w-3xl">
       <DateHeader eyebrow="Diet" date={date} today={today} onGo={go} saving={days.saving || foods.saving || goalsDoc.saving}>
+        {viewSwitch}
         <Link href="/diet/foods" className="btn h-9">My foods</Link>
         <Link href="/diet/history" className="btn h-9">History</Link>
       </DateHeader>

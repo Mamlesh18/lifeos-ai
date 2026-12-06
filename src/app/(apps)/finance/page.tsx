@@ -6,10 +6,11 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import BarChart from "@/components/BarChart";
 import { ErrorBanner } from "@/components/DateHeader";
 import Icon from "@/components/Icon";
-import { Kpi, PageHeader, PeriodNav, Progress } from "@/components/ui";
-import { fmtDate, fmtDay, timeAgo, todayKey } from "@/lib/dates";
+import { Kpi, PageHeader, PeriodNav, Progress, Segmented } from "@/components/ui";
+import { fmtDate, fmtDay, isDateKey, timeAgo, todayKey, weekKeys } from "@/lib/dates";
 import { CATEGORIES, fmtINR, isIncome, isSpend, NOT_SPEND, type Txn } from "@/lib/finance/types";
 import Balances from "./_components/Balances";
+import FinanceWeek from "./_components/FinanceWeek";
 import TxnDialog, { type TxnInput } from "./_components/TxnDialog";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -23,9 +24,16 @@ function shiftMonth(m: string, n: number) {
 export default function FinancePage() {
   return (
     <Suspense>
-      <FinanceView />
+      <FinanceSwitch />
     </Suspense>
   );
+}
+
+function FinanceSwitch() {
+  const params = useSearchParams();
+  const qd = params.get("date");
+  if (params.get("view") === "week") return <FinanceWeek date={isDateKey(qd) ? qd : todayKey()} />;
+  return <FinanceView />;
 }
 
 type AccountInfo = { email: string; lastSyncAt: string | null; lastError: string | null };
@@ -202,6 +210,14 @@ function FinanceView() {
         }
         actions={
           <>
+            <Segmented
+              options={[{ value: "week", label: "Week" }, { value: "month", label: "Month" }]}
+              value="month"
+              onChange={() => {
+                const d = month === thisMonth ? todayKey() : `${month}-01`;
+                router.replace(`/finance?view=week${weekKeys(d).includes(todayKey()) ? "" : `&date=${d}`}`, { scroll: false });
+              }}
+            />
             <PeriodNav label={month === thisMonth ? "This month" : `${MONTHS[mo - 1].slice(0, 3)} ${y}`} onPrev={() => go(shiftMonth(month, -1))} onNext={() => go(shiftMonth(month, 1))} prevLabel="Previous month" nextLabel="Next month" />
             {month !== thisMonth && <button className="btn h-9" onClick={() => go(thisMonth)}>This month</button>}
             <Link href="/finance/investments" className="btn h-9"><Icon name="chart" size={15} /> Investments</Link>
