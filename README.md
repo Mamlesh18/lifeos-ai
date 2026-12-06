@@ -8,7 +8,7 @@ deployed on Vercel, with MongoDB Atlas for storage. Installed as a PWA on deskto
 | Notes (weekly tasks) | done (port of `reference/notepad/`) |
 | Gym tracker | done |
 | Diet tracker | done |
-| Finance tracker (Axis + ICICI via Gmail) | planned |
+| Finance tracker (Axis + ICICI via Gmail) | done (email alerts); SMS forwarding planned |
 
 ## Setup
 
@@ -25,6 +25,9 @@ Environment variables (set the same ones in Vercel → Project → Settings → 
 | `MONGODB_URL` | MongoDB Atlas connection string (database `lifeos` is used) |
 | `APP_PASSWORD` | Login password. Quote it if it contains `#` |
 | `SESSION_SECRET` | Long random string that signs the login cookie |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (+ `_2`) | Google OAuth web clients for Gmail (read-only) |
+| `TOKEN_SECRET` | Encrypts stored Gmail tokens. Must match between local and Vercel |
+| `CRON_SECRET` | Guards `/api/finance/cron`, called hourly by the Vercel schedule in `vercel.json` |
 
 ## Install as an app
 

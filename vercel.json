@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "gmail-sync": {
+      "schedule": "0 * * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/finance/cron",
+      "requestMethod": "GET"
+    }
+  }
+}

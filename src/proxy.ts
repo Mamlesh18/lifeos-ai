@@ -3,7 +3,8 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 
 // Everything requires login except the login page/API and PWA assets.
-const PUBLIC = ["/login", "/api/auth/login"];
+// /api/finance/cron is called by Vercel's scheduler and checks CRON_SECRET itself.
+const PUBLIC = ["/login", "/api/auth/login", "/api/finance/cron"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

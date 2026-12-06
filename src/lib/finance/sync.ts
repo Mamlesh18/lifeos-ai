@@ -1,0 +1,110 @@
+// Reads new bank alert emails from every connected Gmail and stores them as transactions.
+import { fin, type AccountDoc } from "./db";
+import { accessToken, decrypt, getMessage, listMessageIds } from "./google";
+import { htmlToText, looksLikeTransaction, parseEmail, type ParsedTxn } from "./parse";
+import { guessCategory, merchantKey } from "./types";
+
+const SENDERS = ["axis.bank.in", "axisbank.com", "icici.bank.in", "icicibank.com"];
+const FIRST_SYNC_DAYS = 90;
+const OVERLAP_DAYS = 2; // re-check a little overlap in case an email arrived late
+const MAX_PER_RUN = 80; // Gmail allows ~100 full message reads per minute per user
+const PARALLEL = 4;
+
+function categoryFor(p: ParsedTxn, rules: Map<string, string>) {
+  const ruled = rules.get(merchantKey(p.merchant));
+  if (ruled) return ruled;
+  if (p.kind === "card_payment") return "Card bill";
+  const guess = guessCategory(p.merchant, p.info);
+  if (guess) return guess;
+  return p.kind === "income" ? "Income" : "Uncategorized";
+}
+
+export async function syncAccount(acc: AccountDoc) {
+  const { accounts, txns, rules, review } = await fin();
+  try {
+    const token = await accessToken(acc.client, decrypt(acc.refreshToken));
+    const since = acc.lastSyncAt
+      ? acc.lastSyncAt.getTime() - OVERLAP_DAYS * 86_400_000
+      : Date.now() - FIRST_SYNC_DAYS * 86_400_000;
+    const q = `from:(${SENDERS.join(" OR ")}) after:${Math.floor(since / 1000)}`;
+    const ids = await listMessageIds(token, q, 1000);
+
+    const known = new Set<string>([
+      ...(await txns.find({ gmailId: { $in: ids } }, { projection: { gmailId: 1 } }).toArray()).map((t) => t.gmailId!),
+      ...(await review.find({ _id: { $in: ids } }, { projection: { _id: 1 } }).toArray()).map((r) => r._id),
+    ]);
+    const fresh = ids.filter((id) => !known.has(id));
+    const batch = fresh.slice(0, MAX_PER_RUN);
+    const ruleMap = new Map((await rules.find().toArray()).map((r) => [r._id, r.category]));
+
+    let added = 0;
+    let flagged = 0;
+    for (let i = 0; i < batch.length; i += PARALLEL) {
+      const msgs = await Promise.all(batch.slice(i, i + PARALLEL).map((id) => getMessage(token, id)));
+      for (const m of msgs) {
+        const input = { from: m.from, subject: m.subject, text: m.plain || htmlToText(m.html), received: m.received };
+        const p = parseEmail(input);
+        if (p) {
+          const { kind, ...fields } = p;
+          void kind; // only used for categorising
+          await txns.updateOne(
+            { _id: `gm_${m.id}` },
+            {
+              $setOnInsert: {
+                ...fields,
+                source: "gmail",
+                category: categoryFor(p, ruleMap),
+                note: "",
+                gmailId: m.id,
+                email: acc._id,
+              },
+            },
+            { upsert: true },
+          );
+          added++;
+        } else {
+          const open = looksLikeTransaction(input);
+          if (open) flagged++;
+          await review.updateOne(
+            { _id: m.id },
+            {
+              $setOnInsert: {
+                email: acc._id,
+                from: m.from,
+                subject: m.subject,
+                snippet: m.snippet,
+                received: m.received,
+                status: open ? "open" : "ignored",
+              },
+            },
+            { upsert: true },
+          );
+        }
+      }
+    }
+
+    const more = fresh.length - batch.length;
+    const result = `${added} new transaction${added === 1 ? "" : "s"}${flagged ? `, ${flagged} need review` : ""}${more ? `, ${more} more emails left for the next run` : ""}`;
+    // Only move the window forward once everything in it has been read.
+    await accounts.updateOne(
+      { _id: acc._id },
+      { $set: { lastError: null, lastResult: result, ...(more ? {} : { lastSyncAt: new Date() }) } },
+    );
+    return { email: acc._id, ok: true, added, flagged, more, result };
+  } catch (err) {
+    const msg = (err as Error).message;
+    const friendly = /invalid_grant/i.test(msg)
+      ? "Gmail access expired or was removed. Reconnect this account."
+      : msg.slice(0, 300);
+    await accounts.updateOne({ _id: acc._id }, { $set: { lastError: friendly } });
+    return { email: acc._id, ok: false, added: 0, flagged: 0, more: 0, result: friendly };
+  }
+}
+
+export async function syncAll() {
+  const { accounts } = await fin();
+  const list = await accounts.find().toArray();
+  const results = [];
+  for (const a of list) results.push(await syncAccount(a));
+  return results;
+}

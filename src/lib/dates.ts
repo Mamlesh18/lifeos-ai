@@ -41,3 +41,14 @@ export function shortDate(key: string) {
   const d = fromKey(key);
   return `${MON[d.getMonth()]} ${d.getDate()}`;
 }
+
+/** "just now", "5 min ago", "3 h ago", "2 d ago", or "never". */
+export function timeAgo(iso: string | null) {
+  if (!iso) return "never";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
