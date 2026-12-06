@@ -29,6 +29,7 @@ Environment variables (set the same ones in Vercel → Project → Settings → 
 | `TOKEN_SECRET` | Encrypts stored Gmail tokens. Must match between local and Vercel |
 | `CRON_SECRET` | Guards `/api/finance/cron`, called hourly by the Vercel schedule in `vercel.json` |
 | `SMS_SECRET` | Guards `/api/finance/sms`, where the phone forwards bank SMS |
+| `UPSTOX_API_KEY`, `UPSTOX_API_SECRET` | Optional: Upstox app for live holdings on /finance/investments |
 
 ## Bank SMS forwarding
 
@@ -42,6 +43,19 @@ For accounts that don't email every transaction (e.g. ICICI savings UPI debits),
 **iPhone:** Shortcuts → Automation → Message → Sender contains `ICICI` → Run Immediately → *Get Contents of URL* (POST, JSON body with the message content and sender, header as above).
 
 A payment that arrives by both SMS and email is saved once. SMS that look like transactions but can't be read land in Finance → Accounts → Needs review.
+
+## Investments
+
+`/finance/investments` combines:
+
+- **Upstox** (live): create an app at https://account.upstox.com/developer/apps with redirect URL
+  `https://<your-site>/api/finance/upstox/callback`, set `UPSTOX_API_KEY` / `UPSTOX_API_SECRET`, then use
+  "Log in to Upstox". Upstox tokens expire at 3:30 AM IST, so log in again on days you want fresh stock prices.
+- **CAS statement** (CDSL/CAMS/KFin): `POST /api/finance/investments/import` with `{ holdings: [...] }`
+  (source `"cas"`) replaces the previously imported statement. Keep statements in `cams/`, which is gitignored.
+- **Manual** holdings (digital gold, smallcase, crypto) added on the page.
+
+Mutual funds and ETFs with an ISIN are re-priced from AMFI's public NAV file at most every 6 hours.
 
 ## Install as an app
 

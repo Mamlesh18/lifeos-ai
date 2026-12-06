@@ -1,4 +1,5 @@
 import { connectDB } from "@/lib/db";
+import type { Holding } from "./invest";
 import type { Txn } from "./types";
 
 export type AccountDoc = {
@@ -32,6 +33,10 @@ export type BalanceDoc = {
   asOf: string; // IST time the balance was entered, "YYYY-MM-DDTHH:MM:SS+05:30" like Txn.ts
 };
 
+export type HoldingDoc = Omit<Holding, "id"> & { _id: string };
+/** Single settings documents: "upstox" (encrypted access token + expiry), "investments" (last NAV refresh). */
+export type MetaDoc = { _id: string; token?: string | null; expires?: Date | null; lastSyncAt?: Date | null; lastError?: string | null; navAt?: Date | null };
+
 export async function fin() {
   const db = (await connectDB()).connection.db!;
   return {
@@ -40,6 +45,8 @@ export async function fin() {
     rules: db.collection<RuleDoc>("finance_rules"),
     review: db.collection<ReviewDoc>("finance_review"),
     balances: db.collection<BalanceDoc>("finance_balances"),
+    holdings: db.collection<HoldingDoc>("finance_holdings"),
+    meta: db.collection<MetaDoc>("finance_meta"),
   };
 }
 

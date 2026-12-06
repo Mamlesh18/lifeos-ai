@@ -204,6 +204,7 @@ function FinanceView() {
           <>
             <PeriodNav label={month === thisMonth ? "This month" : `${MONTHS[mo - 1].slice(0, 3)} ${y}`} onPrev={() => go(shiftMonth(month, -1))} onNext={() => go(shiftMonth(month, 1))} prevLabel="Previous month" nextLabel="Next month" />
             {month !== thisMonth && <button className="btn h-9" onClick={() => go(thisMonth)}>This month</button>}
+            <Link href="/finance/investments" className="btn h-9"><Icon name="chart" size={15} /> Investments</Link>
             <Link href="/finance/accounts" className="btn h-9">Accounts</Link>
             <button className="btn h-9" onClick={sync} disabled={syncing || !gmail?.length}>
               <Icon name="sync" size={15} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing" : "Sync"}
