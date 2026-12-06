@@ -9,7 +9,9 @@ export type Txn = {
   account: string; // e.g. "Axis A/c XX1234", "ICICI Card XX5678"
   accountType: "bank" | "card";
   direction: Direction;
-  amount: number; // INR, always positive
+  amount: number; // INR, always positive (0 until set, for foreign-currency alerts)
+  currency?: string; // only for foreign-currency card spends, e.g. "USD"
+  foreignAmount?: number;
   ts: string; // ISO time with +05:30
   day: string; // "YYYY-MM-DD" (IST)
   merchant: string;

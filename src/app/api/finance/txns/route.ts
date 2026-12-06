@@ -68,12 +68,13 @@ export async function PATCH(request: Request) {
   if (typeof b.note === "string") set.note = b.note.slice(0, 500);
   if (typeof b.merchant === "string" && b.merchant.trim()) set.merchant = b.merchant.trim().slice(0, 120);
   if (typeof b.hidden === "boolean") set.hidden = b.hidden;
+  // Amount is editable for manual entries and for foreign-currency alerts (to enter the INR charged).
+  if (b.amount !== undefined && (cur.source === "manual" || cur.currency)) {
+    const a = Number(b.amount);
+    if (!(a > 0)) return bad("amount must be positive");
+    set.amount = Math.round(a * 100) / 100;
+  }
   if (cur.source === "manual") {
-    if (b.amount !== undefined) {
-      const a = Number(b.amount);
-      if (!(a > 0)) return bad("amount must be positive");
-      set.amount = Math.round(a * 100) / 100;
-    }
     if (b.day !== undefined) {
       if (!DAY.test(b.day)) return bad("day must be YYYY-MM-DD");
       set.day = b.day;

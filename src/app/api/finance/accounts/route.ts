@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { fin } from "@/lib/finance/db";
 import { decrypt, oauthClients, revoke } from "@/lib/finance/google";
+import { decodeEntities } from "@/lib/finance/parse";
 
 // Connected Gmail accounts (never the tokens), configured clients, and emails needing review.
 export async function GET() {
@@ -10,7 +11,7 @@ export async function GET() {
   return NextResponse.json({
     clients: oauthClients().map((c) => c.index),
     accounts: list.map(({ _id, ...a }) => ({ email: _id, ...a })),
-    review: open.map(({ _id, ...r }) => ({ id: _id, ...r })),
+    review: open.map(({ _id, ...r }) => ({ id: _id, ...r, snippet: decodeEntities(r.snippet) })),
   });
 }
 

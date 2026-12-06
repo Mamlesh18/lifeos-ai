@@ -41,7 +41,8 @@ export default function TxnDialog({
   const [category, setCategory] = useState(txn?.category ?? "Uncategorized");
   const [note, setNote] = useState(txn?.note ?? "");
   const [learn, setLearn] = useState(true);
-  const valid = amount && amount > 0 && merchant.trim() && day;
+  const foreign = !!txn?.currency;
+  const valid = (!manual || (amount && amount > 0)) && merchant.trim() && day;
 
   const label = (t: string, el: React.ReactNode) => (
     <label className="flex flex-col gap-1 text-sm">
@@ -56,7 +57,7 @@ export default function TxnDialog({
         <div className="mb-3 rounded-lg bg-hover px-3 py-2 text-sm">
           <div className="font-medium">
             {txn.direction === "debit" ? "−" : "+"}
-            {fmtINR(txn.amount)} · {txn.account}
+            {foreign ? `${txn.currency} ${txn.foreignAmount}` : fmtINR(txn.amount)} · {txn.account}
           </div>
           <div className="text-xs text-muted">
             {txn.day} {txn.ts.slice(11, 16)} · {txn.mode} · from {txn.email ?? "Gmail"}
@@ -68,7 +69,7 @@ export default function TxnDialog({
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) onSave({ direction, amount: amount!, day, time, merchant: merchant.trim(), account: account.trim() || "Cash", category, note }, learn);
+          if (valid) onSave({ direction, amount: amount ?? 0, day, time, merchant: merchant.trim(), account: account.trim() || "Cash", category, note }, learn);
         }}
       >
         {manual && (
@@ -92,6 +93,11 @@ export default function TxnDialog({
             </div>
           </>
         )}
+        {foreign &&
+          label(
+            `Amount charged in ₹ (for ${txn!.currency} ${txn!.foreignAmount}, from your card statement or SMS)`,
+            <NumberInput value={amount || null} onChange={setAmount} placeholder="₹" className="w-full py-2 text-left" />,
+          )}
         {label("Description / merchant", <input value={merchant} onChange={(e) => setMerchant(e.target.value)} className="input" placeholder="e.g. Swiggy" />)}
         <div className="grid grid-cols-2 gap-3">
           {label(

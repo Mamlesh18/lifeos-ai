@@ -8,6 +8,7 @@ const SENDERS = ["axis.bank.in", "axisbank.com", "icici.bank.in", "icicibank.com
 const FIRST_SYNC_DAYS = 90;
 const OVERLAP_DAYS = 2; // re-check a little overlap in case an email arrived late
 const MAX_PER_RUN = 80; // Gmail allows ~100 full message reads per minute per user
+const MAX_RETRY = 30; // open review items re-checked per run
 const PARALLEL = 4;
 
 function categoryFor(p: ParsedTxn, rules: Map<string, string>) {
@@ -34,16 +35,27 @@ export async function syncAccount(acc: AccountDoc) {
       ...(await review.find({ _id: { $in: ids } }, { projection: { _id: 1 } }).toArray()).map((r) => r._id),
     ]);
     const fresh = ids.filter((id) => !known.has(id));
-    const batch = fresh.slice(0, MAX_PER_RUN);
+    // Re-try emails still waiting in "Needs review": newer parsers may read them now.
+    const retry = (await review.find({ email: acc._id, status: "open" }, { projection: { _id: 1 } }).limit(MAX_RETRY).toArray()).map((r) => r._id);
+    const batch = fresh.slice(0, MAX_PER_RUN - retry.length);
+    const retrySet = new Set(retry);
     const ruleMap = new Map((await rules.find().toArray()).map((r) => [r._id, r.category]));
 
     let added = 0;
     let flagged = 0;
-    for (let i = 0; i < batch.length; i += PARALLEL) {
-      const msgs = await Promise.all(batch.slice(i, i + PARALLEL).map((id) => getMessage(token, id)));
+    let recovered = 0;
+    const work = [...retry, ...batch];
+    for (let i = 0; i < work.length; i += PARALLEL) {
+      const msgs = await Promise.all(work.slice(i, i + PARALLEL).map((id) => getMessage(token, id)));
       for (const m of msgs) {
         const input = { from: m.from, subject: m.subject, text: m.plain || htmlToText(m.html), received: m.received };
         const p = parseEmail(input);
+        if (retrySet.has(m.id)) {
+          if (p) recovered++;
+          else if (!looksLikeTransaction(input)) await review.updateOne({ _id: m.id }, { $set: { status: "ignored" } });
+          if (!p) continue;
+          await review.updateOne({ _id: m.id }, { $set: { status: "done" } });
+        }
         if (p) {
           const { kind, ...fields } = p;
           void kind; // only used for categorising
@@ -61,7 +73,7 @@ export async function syncAccount(acc: AccountDoc) {
             },
             { upsert: true },
           );
-          added++;
+          if (!retrySet.has(m.id)) added++;
         } else {
           const open = looksLikeTransaction(input);
           if (open) flagged++;
@@ -84,7 +96,14 @@ export async function syncAccount(acc: AccountDoc) {
     }
 
     const more = fresh.length - batch.length;
-    const result = `${added} new transaction${added === 1 ? "" : "s"}${flagged ? `, ${flagged} need review` : ""}${more ? `, ${more} more emails left for the next run` : ""}`;
+    const result = [
+      `${added} new transaction${added === 1 ? "" : "s"}`,
+      recovered && `${recovered} recovered from review`,
+      flagged && `${flagged} need review`,
+      more && `${more} more emails left for the next run`,
+    ]
+      .filter(Boolean)
+      .join(", ");
     // Only move the window forward once everything in it has been read.
     await accounts.updateOne(
       { _id: acc._id },

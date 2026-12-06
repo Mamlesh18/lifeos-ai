@@ -106,7 +106,18 @@ function FinanceView() {
         : await fetch("/api/finance/txns", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: cur!.id, ...v, learn: learn && v.category !== cur!.category }),
+            body: JSON.stringify({
+              id: cur!.id,
+              merchant: v.merchant,
+              category: v.category,
+              note: v.note,
+              learn: learn && v.category !== cur!.category,
+              ...(cur!.source === "manual"
+                ? { amount: v.amount, day: v.day, direction: v.direction, account: v.account }
+                : cur!.currency && v.amount > 0
+                  ? { amount: v.amount }
+                  : {}),
+            }),
           });
     if (!res.ok) {
       setError((await res.json().catch(() => ({}))).error ?? "Couldn't save.");
@@ -332,7 +343,12 @@ function FinanceView() {
                       </select>
                       <div className={`w-24 shrink-0 text-right font-medium tabular-nums ${t.direction === "credit" ? "text-accent" : ""}`}>
                         {t.direction === "credit" ? "+" : "−"}
-                        {fmtINR(t.amount)}
+                        {t.currency && !t.amount ? `${t.currency} ${t.foreignAmount}` : fmtINR(t.amount)}
+                        {t.currency && (
+                          <div className={`text-[10px] font-normal ${t.amount ? "text-muted" : "text-[#b07800]"}`}>
+                            {t.amount ? `${t.currency} ${t.foreignAmount}` : "set ₹ amount"}
+                          </div>
+                        )}
                         {NOT_SPEND.has(t.category) && <div className="text-[10px] font-normal text-muted">not counted</div>}
                       </div>
                     </div>
