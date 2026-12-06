@@ -84,7 +84,9 @@ export default function Today() {
   const gymDay = G.normalizeDay(data.gym[today]);
   const steps = gymDay.steps ?? 0;
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const sessions = last7.filter((k) => G.normalizeDay(data.gym[k]).exercises.length > 0).length;
+  const week = G.weekOf(today);
+  const weekMuscles = new Set(week.flatMap((k) => G.normalizeDay(data.gym[k]).muscles));
+  const weekDaysTrained = week.filter((k) => G.trained(data.gym[k])).length;
   const stepDaysHit = last7.filter((k) => (G.normalizeDay(data.gym[k]).steps ?? 0) >= G.STEP_GOAL).length;
 
   // Finance
@@ -175,30 +177,17 @@ export default function Today() {
       {/* Areas */}
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <Section title="Workout" right={<Link href="/gym" className="btn-ghost">Open <Icon name="chevronRight" size={14} /></Link>}>
-          {gymDay.exercises.length ? (
-            <>
-              <div className="text-lg font-semibold">{gymDay.muscles.join(" + ") || "Workout"}</div>
-              <div className="num mt-0.5 text-sm text-muted">
-                {gymDay.exercises.length} exercises · {G.daySummary(gymDay).sets} sets
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="text-lg font-semibold">Not logged yet</div>
-              <div className="mt-0.5 text-sm text-muted">Start Chest day, Leg day or any plan.</div>
-            </>
-          )}
+          <div className="text-lg font-semibold">{gymDay.muscles.join(" + ") || "Not logged yet"}</div>
+          <div className="mt-0.5 text-sm text-muted">{gymDay.muscles.length ? "Trained today" : "Tap the muscles you train on the Gym page."}</div>
           <div className="mt-4 flex items-center justify-between text-sm">
-            <span className="text-muted">Sessions, last 7 days</span>
-            <span className="num font-semibold">{sessions}</span>
+            <span className="text-muted">This week</span>
+            <span className="num font-semibold">{weekDaysTrained} days · {weekMuscles.size}/{G.MUSCLES.length} muscles</span>
           </div>
-          <div className="mt-2 flex gap-1">
-            {last7.map((k) => (
-              <div
-                key={k}
-                title={`${short(k)}: ${G.normalizeDay(data.gym[k]).muscles.join(", ") || "rest"}`}
-                className={`h-2 flex-1 rounded-full ${G.normalizeDay(data.gym[k]).exercises.length ? "bg-accent" : "bg-track"}`}
-              />
+          <div className="mt-2 flex flex-wrap gap-1">
+            {G.MUSCLES.map((m) => (
+              <span key={m} className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${weekMuscles.has(m) ? "bg-accent-soft text-accent" : "bg-track text-faint"}`}>
+                {m}
+              </span>
             ))}
           </div>
         </Section>
