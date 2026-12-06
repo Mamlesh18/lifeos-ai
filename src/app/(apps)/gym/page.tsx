@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import DateHeader, { ErrorBanner } from "@/components/DateHeader";
 import NumberInput from "@/components/NumberInput";
-import { addDays, fmtDate, fmtDay, isDateKey, todayKey } from "@/lib/dates";
+import { fmtDay, isDateKey, todayKey } from "@/lib/dates";
 import * as G from "@/lib/gym";
 import type { GymDay } from "@/lib/gym";
 import { useDocs } from "@/lib/useDocs";
@@ -103,36 +104,10 @@ function GymView() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      {/* Date header */}
-      <div className="flex items-center gap-2">
-        <button className="btn text-lg leading-none" onClick={() => go(addDays(date, -1))} aria-label="Previous day">‹</button>
-        <div className="flex-1 text-center">
-          <h1 className="text-xl font-semibold">{fmtDay(date, today)}</h1>
-          {date !== today && <div className="text-xs text-muted">{fmtDate(date, true)}</div>}
-        </div>
-        <button className="btn text-lg leading-none" onClick={() => go(addDays(date, 1))} aria-label="Next day">›</button>
-      </div>
-      <div className="mt-2 flex items-center justify-between gap-3 text-sm">
-        <input
-          type="date"
-          value={date}
-          max={today}
-          onChange={(e) => isDateKey(e.target.value) && go(e.target.value)}
-          className="rounded-md border border-line bg-card px-2 py-1 text-sm"
-        />
-        <div className="flex items-center gap-3">
-          {date !== today && <button className="font-medium text-accent hover:underline" onClick={() => go(today)}>Today</button>}
-          <span className="text-faint">{saving ? "Saving…" : "Saved"}</span>
-          <Link href="/gym/history" className="font-medium text-accent hover:underline">History ›</Link>
-        </div>
-      </div>
-
-      {error && (
-        <div className="mt-3 flex justify-between gap-3 rounded-xl bg-[#fbeae6] px-4 py-2 text-sm text-danger">
-          <span>{error}</span>
-          <button onClick={clearError} aria-label="Dismiss">✕</button>
-        </div>
-      )}
+      <DateHeader date={date} today={today} onGo={go} saving={saving}>
+        <Link href="/gym/history" className="font-medium text-accent hover:underline">History ›</Link>
+      </DateHeader>
+      <ErrorBanner error={error} onClose={clearError} />
 
       {/* Summary */}
       <div className="card mt-3 grid grid-cols-4 px-2 py-3">

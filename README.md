@@ -7,7 +7,7 @@ deployed on Vercel, with MongoDB Atlas for storage. Installed as a PWA on deskto
 |---|---|
 | Notes (weekly tasks) | done (port of `reference/notepad/`) |
 | Gym tracker | done |
-| Diet tracker | planned |
+| Diet tracker | done |
 | Finance tracker (Axis + ICICI via Gmail) | planned |
 
 ## Setup
