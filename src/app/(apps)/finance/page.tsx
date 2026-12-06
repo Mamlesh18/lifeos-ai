@@ -7,6 +7,7 @@ import BarChart from "@/components/BarChart";
 import { ErrorBanner } from "@/components/DateHeader";
 import { fmtDate, fmtDay, timeAgo, todayKey } from "@/lib/dates";
 import { CATEGORIES, fmtINR, isIncome, isSpend, NOT_SPEND, type Txn } from "@/lib/finance/types";
+import Balances from "./_components/Balances";
 import TxnDialog, { type TxnInput } from "./_components/TxnDialog";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -46,6 +47,7 @@ function FinanceView() {
   const [fDay, setFDay] = useState("");
   const [query, setQuery] = useState("");
   const [showHidden, setShowHidden] = useState(false);
+  const [loads, setLoads] = useState(0); // bumps after every reload so balances refresh too
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +60,7 @@ function FinanceView() {
       setTxns(tj.txns);
       setKnownAccounts(tj.accounts);
       setGmail((await a.json()).accounts);
+      setLoads((n) => n + 1);
     } catch {
       setError("Couldn't load transactions. Check your connection.");
     }
@@ -229,6 +232,8 @@ function FinanceView() {
         <p className="mt-6 text-muted">{error ? "" : "Loading…"}</p>
       ) : (
         <>
+          <Balances refreshKey={loads} />
+
           {/* Totals */}
           <div className="mt-4 grid grid-cols-3 gap-3">
             {[

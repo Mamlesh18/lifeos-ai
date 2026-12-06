@@ -28,6 +28,20 @@ Environment variables (set the same ones in Vercel → Project → Settings → 
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (+ `_2`) | Google OAuth web clients for Gmail (read-only) |
 | `TOKEN_SECRET` | Encrypts stored Gmail tokens. Must match between local and Vercel |
 | `CRON_SECRET` | Guards `/api/finance/cron`, called hourly by the Vercel schedule in `vercel.json` |
+| `SMS_SECRET` | Guards `/api/finance/sms`, where the phone forwards bank SMS |
+
+## Bank SMS forwarding
+
+For accounts that don't email every transaction (e.g. ICICI savings UPI debits), forward bank SMS to the deployed app:
+
+- **URL:** `POST https://<your-app>.vercel.app/api/finance/sms`
+- **Auth:** header `Authorization: Bearer <SMS_SECRET>` (or `?key=<SMS_SECRET>` if the app can't set headers)
+- **Body:** JSON `{"text": "<sms text>", "from": "<sender>"}` (plain text also works)
+
+**Android:** install an SMS-to-webhook forwarder app, add a filter for the bank sender IDs (contains `ICICI` / `AXIS`), and set the URL, header and JSON body above.
+**iPhone:** Shortcuts → Automation → Message → Sender contains `ICICI` → Run Immediately → *Get Contents of URL* (POST, JSON body with the message content and sender, header as above).
+
+A payment that arrives by both SMS and email is saved once. SMS that look like transactions but can't be read land in Finance → Accounts → Needs review.
 
 ## Install as an app
 

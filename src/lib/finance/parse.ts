@@ -30,7 +30,7 @@ const amountOf = (s: string) => Number(s.replace(/,/g, ""));
 const year = (y: string) => (y.length === 2 ? 2000 + Number(y) : Number(y));
 const AMT = String.raw`([\d,]+(?:\.\d+)?)`;
 
-/** Mask an account/card number to its last 4 digits: "XX279684" -> "XX9684", "XX156" stays. */
+/** Mask an account/card number to its last 4 digits: "XX123456" -> "XX3456", "XX789" stays. */
 export const lastDigits = (masked: string) => `XX${masked.replace(/\D/g, "").slice(-4)}`;
 
 export function decodeEntities(s: string) {
@@ -161,7 +161,7 @@ const axisSentenceA: Parser = (e, t) => {
 };
 
 // "INR 1.00 has been credited to A/c no. XX1234 on 17-11-26 at 09:53:49 IST. Reference no. - IMPS/P2A/..."
-// "INR 2317.08 has been debited from your A/c no. XX..1234 on 14-11-2026 11:06:26 at PUR/MERCHANT"
+// "INR 250.00 has been debited from your A/c no. XX123456 on 01-01-2026 10:00:00 at PUR/MERCHANT"
 const axisSentenceB: Parser = (e, t) => {
   const m = t.match(
     new RegExp(
@@ -174,7 +174,7 @@ const axisSentenceB: Parser = (e, t) => {
   return bank(dir, acct, amt, ist(year(yy), +mo, +dd, +hh, +mi, +ss), trimInfo(rest) || "Axis transfer", "Axis");
 };
 
-// "Your ICICI Bank Account XX156 has been credited with INR 322 on 30-Sep-26. Info: ..."
+// "Your ICICI Bank Account XX789 has been credited with INR 100 on 01-Jan-26. Info: ..."
 const iciciAccount: Parser = (e, t) => {
   const m = t.match(
     new RegExp(
@@ -214,7 +214,7 @@ const iciciCardSpend: Parser = (e, t) => {
   };
 };
 
-// "We have received payment of INR 2,613.18 on your ICICI Bank Credit Card account 1234 XXXX XXXX 5678 on 03-Nov-2026."
+// "We have received payment of INR 1,500.00 on your ICICI Bank Credit Card account 1234 XXXX XXXX 5678 on 01-Jan-2026."
 const iciciCardPayment: Parser = (e, t) => {
   const m = t.match(
     new RegExp(String.raw`received payment of\s*INR\s*${AMT}\s*on your ICICI Bank Credit Card account\s*[\dX ]*?(\d{4})\s*on\s*(\d{2})-([A-Za-z]{3})-(\d{4})`, "i"),

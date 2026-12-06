@@ -1,8 +1,8 @@
 // Reads new bank alert emails from every connected Gmail and stores them as transactions.
 import { fin, type AccountDoc } from "./db";
 import { accessToken, decrypt, getMessage, listMessageIds } from "./google";
-import { htmlToText, looksLikeTransaction, parseEmail, type ParsedTxn } from "./parse";
-import { guessCategory, merchantKey } from "./types";
+import { categoryFor, findTwin } from "./ingest";
+import { htmlToText, looksLikeTransaction, parseEmail } from "./parse";
 
 const SENDERS = ["axis.bank.in", "axisbank.com", "icici.bank.in", "icicibank.com"];
 const FIRST_SYNC_DAYS = 90;
@@ -11,14 +11,6 @@ const MAX_PER_RUN = 80; // Gmail allows ~100 full message reads per minute per u
 const MAX_RETRY = 30; // open review items re-checked per run
 const PARALLEL = 4;
 
-function categoryFor(p: ParsedTxn, rules: Map<string, string>) {
-  const ruled = rules.get(merchantKey(p.merchant));
-  if (ruled) return ruled;
-  if (p.kind === "card_payment") return "Card bill";
-  const guess = guessCategory(p.merchant, p.info);
-  if (guess) return guess;
-  return p.kind === "income" ? "Income" : "Uncategorized";
-}
 
 export async function syncAccount(acc: AccountDoc) {
   const { accounts, txns, rules, review } = await fin();
@@ -55,6 +47,15 @@ export async function syncAccount(acc: AccountDoc) {
           else if (!looksLikeTransaction(input)) await review.updateOne({ _id: m.id }, { $set: { status: "ignored" } });
           if (!p) continue;
           await review.updateOne({ _id: m.id }, { $set: { status: "done" } });
+        }
+        if (p && p.amount > 0 && (await findTwin(txns, p, "gmail"))) {
+          // Already recorded from the SMS for this payment: remember the email so it is not re-read.
+          await review.updateOne(
+            { _id: m.id },
+            { $set: { status: "done" }, $setOnInsert: { email: acc._id, from: m.from, subject: m.subject, snippet: m.snippet, received: m.received } },
+            { upsert: true },
+          );
+          continue;
         }
         if (p) {
           const { kind, ...fields } = p;

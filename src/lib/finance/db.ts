@@ -23,6 +23,15 @@ export type ReviewDoc = {
   status: "open" | "ignored" | "done";
 };
 
+/** Balance you entered for an account at a moment; later transactions move it. */
+export type BalanceDoc = {
+  _id: string; // account name, e.g. "Axis A/c XX1234"
+  type: "bank" | "card";
+  balance: number; // bank: money in the account; card: amount owed
+  limit?: number; // card credit limit
+  asOf: string; // IST time the balance was entered, "YYYY-MM-DDTHH:MM:SS+05:30" like Txn.ts
+};
+
 export async function fin() {
   const db = (await connectDB()).connection.db!;
   return {
@@ -30,6 +39,7 @@ export async function fin() {
     txns: db.collection<TxnDoc>("finance_txns"),
     rules: db.collection<RuleDoc>("finance_rules"),
     review: db.collection<ReviewDoc>("finance_review"),
+    balances: db.collection<BalanceDoc>("finance_balances"),
   };
 }
 
