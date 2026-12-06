@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import DateHeader, { ErrorBanner } from "@/components/DateHeader";
+import Icon from "@/components/Icon";
 import NumberInput from "@/components/NumberInput";
+import { Kpi, Progress, RemoveButton, Section } from "@/components/ui";
 import { fmtDay, isDateKey, todayKey } from "@/lib/dates";
 import * as G from "@/lib/gym";
-import type { GymDay } from "@/lib/gym";
+import type { GymDay, Plan } from "@/lib/gym";
 import { useDocs } from "@/lib/useDocs";
 
 export default function GymPage() {
@@ -18,47 +20,24 @@ export default function GymPage() {
   );
 }
 
-function Card({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="card mt-3 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold tracking-wide text-muted">{title}</h2>
-        {right}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Stat({ value, caption }: { value: string | number; caption: string }) {
-  return (
-    <div className="text-center">
-      <div className="text-xl font-semibold tabular-nums">{value}</div>
-      <div className="text-xs text-muted">{caption}</div>
-    </div>
-  );
-}
-
-const X = ({ onClick, label }: { onClick: () => void; label: string }) => (
-  <button type="button" onClick={onClick} aria-label={label} title={label} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sm text-[#a9a39a] hover:bg-hover hover:text-danger">
-    ✕
-  </button>
-);
-
 function GymView() {
   const router = useRouter();
   const params = useSearchParams();
   const { items, setItem, error, clearError, saving } = useDocs<GymDay>("/api/gym");
+  const plansDoc = useDocs<Plan>("/api/gym/plans");
   const today = todayKey();
   const qd = params.get("date");
   const date = isDateKey(qd) ? qd : today;
   const [newName, setNewName] = useState("");
   const [newMuscle, setNewMuscle] = useState("");
 
-  if (!items) return <p className="text-muted">{error || "Loading your workouts…"}</p>;
+  if (!items || !plansDoc.items) return <p className="text-muted">{error || plansDoc.error || "Loading your workouts…"}</p>;
 
+  const plans = Object.keys(plansDoc.items).length ? plansDoc.items : G.DEFAULT_PLANS;
+  const planList = Object.entries(plans).sort((a, b) => a[1].order - b[1].order);
   const day = G.normalizeDay(items[date]);
   const sum = G.daySummary(day);
+  const steps = day.steps ?? 0;
   const go = (d: string) => router.replace(d === today ? "/gym" : `/gym?date=${d}`, { scroll: false });
 
   const update = (fn: (d: GymDay) => void) => {
@@ -72,239 +51,219 @@ function GymView() {
       d.muscles = d.muscles.includes(m) ? d.muscles.filter((x) => x !== m) : [...d.muscles, m];
     });
 
-  const addExercise = (name: string, muscle?: string) => {
+  const startPlan = (plan: Plan) =>
+    update((d) => {
+      const have = new Set(d.exercises.map((e) => e.name.toLowerCase()));
+      d.exercises.push(...G.exercisesFromPlan(items, plan, date).filter((e) => !have.has(e.name.toLowerCase())));
+      for (const m of G.planMuscles(plan)) if (!d.muscles.includes(m)) d.muscles.push(m);
+    });
+
+  const addExercise = (name: string) => {
     const n = name.trim();
     if (!n) return;
-    const m = muscle || newMuscle || G.muscleFor(items, n) || day.muscles[0] || "Full body";
+    const m = newMuscle || G.muscleFor(items, n) || day.muscles[0] || "Full body";
     const prev = G.lastTime(items, n, date);
     update((d) => {
-      d.exercises.push({
-        id: G.newId(),
-        name: n,
-        muscle: m,
-        sets: prev ? prev.sets.map((s) => ({ ...s })) : [{ reps: null, weight: null }],
-      });
+      d.exercises.push({ id: G.newId(), name: n, muscle: m, sets: prev ? prev.sets.map((s) => ({ ...s })) : [{ reps: null, weight: null }] });
       if (!d.muscles.includes(m)) d.muscles.push(m);
     });
     setNewName("");
   };
 
-  // Offer to start from the last session that trained the same muscles.
-  const template = (() => {
-    if (!day.muscles.length || day.exercises.length) return null;
-    const keys = Object.keys(items).filter((k) => k < date).sort().reverse();
-    for (const k of keys) {
-      const exs = G.normalizeDay(items[k]).exercises.filter((e) => day.muscles.includes(e.muscle));
-      if (exs.length) return { date: k, exercises: exs };
-    }
-    return null;
-  })();
-
   const suggestions = G.exerciseNames(items, newMuscle || undefined);
+  const planUsed = (p: Plan) => p.items.some((i) => i.name.trim()) && p.items.filter((i) => i.name.trim()).every((i) => day.exercises.some((e) => e.name.toLowerCase() === i.name.toLowerCase()));
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <DateHeader date={date} today={today} onGo={go} saving={saving}>
-        <Link href="/gym/history" className="font-medium text-accent hover:underline">History ›</Link>
+    <div>
+      <DateHeader eyebrow="Gym" date={date} today={today} onGo={go} saving={saving || plansDoc.saving}>
+        <Link href="/gym/plans" className="btn h-9">Plans</Link>
+        <Link href="/gym/history" className="btn h-9">History</Link>
       </DateHeader>
-      <ErrorBanner error={error} onClose={clearError} />
+      <ErrorBanner error={error || plansDoc.error} onClose={() => { clearError(); plansDoc.clearError(); }} />
 
-      {/* Summary */}
-      <div className="card mt-3 grid grid-cols-4 px-2 py-3">
-        <Stat value={day.exercises.length} caption="exercises" />
-        <Stat value={sum.sets} caption="sets" />
-        <Stat value={sum.cardioMin ? `${sum.cardioMin}m` : 0} caption="cardio" />
-        <Stat value={(day.steps ?? 0).toLocaleString()} caption="steps" />
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Exercises" icon="gym" value={day.exercises.length} hint={day.muscles.length ? day.muscles.join(" · ") : "No muscles picked"} />
+        <Kpi label="Working sets" icon="list" value={sum.sets} hint={sum.volume > 0 ? `${Math.round(sum.volume).toLocaleString("en-IN")} kg volume` : "Log reps and weight"} />
+        <Kpi label="Cardio" icon="flame" value={sum.cardioMin} unit="min" hint={sum.distance > 0 ? `${Math.round(sum.distance * 100) / 100} km` : "No cardio yet"} />
+        <Kpi
+          label="Steps"
+          icon="steps"
+          value={steps.toLocaleString("en-IN")}
+          goal={G.STEP_GOAL}
+          progress={steps}
+          hint={steps >= G.STEP_GOAL ? "Minimum reached" : `${(G.STEP_GOAL - steps).toLocaleString("en-IN")} to go`}
+        />
       </div>
 
-      {/* Muscles */}
-      <Card title="MUSCLES TRAINED">
-        <div className="flex flex-wrap gap-2">
-          {G.MUSCLES.map((m) => {
-            const on = day.muscles.includes(m);
+      {/* Plans */}
+      <Section
+        className="mt-3"
+        title="Start a plan"
+        right={<Link href="/gym/plans" className="btn-ghost">Edit plans <Icon name="chevronRight" size={14} /></Link>}
+      >
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {planList.map(([id, p]) => {
+            const used = planUsed(p);
+            const totalSets = p.items.reduce((a, i) => a + i.sets, 0);
             return (
               <button
-                key={m}
+                key={id}
                 type="button"
-                onClick={() => toggleMuscle(m)}
-                className={`rounded-full border px-3 py-1 text-sm transition ${on ? "border-accent bg-accent text-white" : "border-line bg-card hover:bg-hover"}`}
+                disabled={used}
+                onClick={() => startPlan(p)}
+                className={`group flex items-center gap-3 rounded-lg border p-3 text-left transition ${used ? "border-accent/30 bg-accent-soft" : "border-line hover:border-accent hover:bg-accent-soft/50"}`}
               >
-                {m}
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${used ? "bg-accent text-white" : "bg-track text-muted group-hover:bg-accent group-hover:text-white"}`}>
+                  <Icon name={used ? "check" : "play"} size={15} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{p.name}</span>
+                  <span className="num block text-xs text-muted">
+                    {p.items.length} exercises · {totalSets} sets · {G.planMuscles(p).join(", ")}
+                  </span>
+                </span>
+                {used && <span className="text-xs font-medium text-accent">Added</span>}
               </button>
             );
           })}
         </div>
-      </Card>
+      </Section>
 
-      {/* Exercises */}
-      <Card title={`EXERCISES · ${day.exercises.length}`} right={sum.volume > 0 && <span className="text-xs text-muted">volume {Math.round(sum.volume).toLocaleString()} kg</span>}>
-        {template && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#eef5f0] px-3 py-2 text-sm">
-            <span>
-              Last {day.muscles.join(" + ")} day was {fmtDay(template.date, today)}: {template.exercises.length} exercise
-              {template.exercises.length === 1 ? "" : "s"}
-            </span>
-            <button
-              className="font-semibold text-accent hover:underline"
-              onClick={() =>
-                update((d) => {
-                  d.exercises.push(...template.exercises.map((e) => ({ ...e, id: G.newId(), sets: e.sets.map((s) => ({ ...s })) })));
-                })
-              }
-            >
-              Start from it
-            </button>
-          </div>
-        )}
-
-        <div className="space-y-3">
-          {day.exercises.map((ex, ei) => {
-            const prev = G.lastTime(items, ex.name, date);
-            return (
-              <div key={ex.id} className="rounded-xl border border-line p-3">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{ex.name}</div>
-                    <div className="text-xs text-muted">
-                      {ex.muscle}
-                      {prev && ` · last time ${fmtDay(prev.date, today)}: ${G.fmtSets(prev.sets)}`}
-                    </div>
-                  </div>
-                  <X label="Remove exercise" onClick={() => update((d) => void d.exercises.splice(ei, 1))} />
-                </div>
-                <div className="mt-2 space-y-1.5">
-                  {ex.sets.map((s, si) => (
-                    <div key={si} className="flex items-center gap-2 text-sm">
-                      <span className="w-12 text-muted">Set {si + 1}</span>
-                      <NumberInput
-                        value={s.reps}
-                        decimals={false}
-                        placeholder="0"
-                        aria-label={`Set ${si + 1} reps`}
-                        className="w-16"
-                        onChange={(v) => update((d) => void (d.exercises[ei].sets[si].reps = v))}
-                      />
-                      <span className="text-muted">reps ×</span>
-                      <NumberInput
-                        value={s.weight}
-                        placeholder="–"
-                        aria-label={`Set ${si + 1} weight in kg`}
-                        className="w-20"
-                        onChange={(v) => update((d) => void (d.exercises[ei].sets[si].weight = v))}
-                      />
-                      <span className="text-muted">kg</span>
-                      <span className="flex-1" />
-                      {ex.sets.length > 1 && (
-                        <X label="Remove set" onClick={() => update((d) => void d.exercises[ei].sets.splice(si, 1))} />
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <button
-                  className="mt-2 text-sm font-medium text-accent hover:underline"
-                  onClick={() =>
-                    update((d) => {
-                      const sets = d.exercises[ei].sets;
-                      sets.push({ ...(sets[sets.length - 1] ?? { reps: null, weight: null }) });
-                    })
-                  }
-                >
-                  + Add set
-                </button>
-              </div>
-            );
-          })}
-        </div>
-
-        <form
-          className={`flex flex-wrap gap-2 ${day.exercises.length ? "mt-3" : ""}`}
-          onSubmit={(e) => {
-            e.preventDefault();
-            addExercise(newName);
-          }}
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
+        {/* Exercises */}
+        <Section
+          className="lg:col-span-2"
+          title={`Exercises · ${day.exercises.length}`}
+          right={sum.volume > 0 && <span className="num text-xs text-muted">{Math.round(sum.volume).toLocaleString("en-IN")} kg volume</span>}
         >
-          <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value)} className="rounded-lg border border-line bg-card px-2 py-2 text-sm" aria-label="Muscle group">
-            <option value="">Any muscle</option>
-            {G.MUSCLES.map((m) => <option key={m}>{m}</option>)}
-          </select>
-          <input
-            list="exercise-names"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="Add exercise (e.g. Bench press)"
-            className="input min-w-0 flex-1"
-          />
-          <datalist id="exercise-names">
-            {suggestions.map((n) => <option key={n} value={n} />)}
-          </datalist>
-          <button className="btn-primary" disabled={!newName.trim()}>Add</button>
-        </form>
-        <p className="mt-2 text-xs text-faint">Sets are pre-filled from the last time you did that exercise. Weight is optional.</p>
-      </Card>
-
-      {/* Cardio */}
-      <Card
-        title="CARDIO"
-        right={sum.distance > 0 && <span className="text-xs text-muted">{Math.round(sum.distance * 100) / 100} km</span>}
-      >
-        <div className="space-y-2">
-          {day.cardio.map((c, ci) => (
-            <div key={c.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <select
-                value={c.type}
-                onChange={(e) => update((d) => void (d.cardio[ci].type = e.target.value))}
-                className="rounded-md border border-line bg-card px-2 py-1"
-                aria-label="Cardio type"
-              >
-                {G.CARDIO_TYPES.map((t) => <option key={t}>{t}</option>)}
-              </select>
-              <NumberInput value={c.minutes} decimals={false} placeholder="0" className="w-16" aria-label="Minutes" onChange={(v) => update((d) => void (d.cardio[ci].minutes = v))} />
-              <span className="text-muted">min</span>
-              <NumberInput value={c.distance} placeholder="–" className="w-16" aria-label="Distance in km" onChange={(v) => update((d) => void (d.cardio[ci].distance = v))} />
-              <span className="text-muted">km</span>
-              <span className="flex-1" />
-              <X label="Remove cardio" onClick={() => update((d) => void d.cardio.splice(ci, 1))} />
+          {!day.exercises.length && (
+            <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+              Start a plan above, or add exercises one by one below.
             </div>
-          ))}
-        </div>
-        <button
-          className={`text-sm font-medium text-accent hover:underline ${day.cardio.length ? "mt-3" : ""}`}
-          onClick={() =>
-            update((d) => void d.cardio.push({ id: G.newId(), type: d.cardio.at(-1)?.type ?? "Treadmill", minutes: null, distance: null }))
-          }
-        >
-          + Add cardio
-        </button>
-      </Card>
+          )}
+          <div className="space-y-3">
+            {day.exercises.map((ex, ei) => {
+              const prev = G.lastTime(items, ex.name, date);
+              return (
+                <div key={ex.id} className="rounded-lg border border-line">
+                  <div className="flex items-start gap-2 border-b border-line bg-hover/50 px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{ex.name}</span>
+                        <span className="rounded-md bg-track px-1.5 py-0.5 text-[11px] font-medium text-muted">{ex.muscle}</span>
+                      </div>
+                      {prev && <div className="num mt-0.5 text-xs text-muted">Last {fmtDay(prev.date, today).toLowerCase()}: {G.fmtSets(prev.sets)}</div>}
+                    </div>
+                    <RemoveButton label="Remove exercise" onClick={() => update((d) => void d.exercises.splice(ei, 1))} />
+                  </div>
+                  <div className="px-3 py-2">
+                    <div className="grid grid-cols-[2.5rem_1fr_1fr_1.75rem] items-center gap-2 pb-1 text-[11px] font-semibold tracking-wider text-faint uppercase">
+                      <span>Set</span>
+                      <span>Reps</span>
+                      <span>Kg</span>
+                      <span />
+                    </div>
+                    {ex.sets.map((s, si) => (
+                      <div key={si} className="grid grid-cols-[2.5rem_1fr_1fr_1.75rem] items-center gap-2 py-1">
+                        <span className="num text-sm text-muted">{si + 1}</span>
+                        <NumberInput value={s.reps} decimals={false} placeholder="0" aria-label={`Set ${si + 1} reps`} className="w-full max-w-24" onChange={(v) => update((d) => void (d.exercises[ei].sets[si].reps = v))} />
+                        <NumberInput value={s.weight} placeholder="–" aria-label={`Set ${si + 1} weight in kg`} className="w-full max-w-24" onChange={(v) => update((d) => void (d.exercises[ei].sets[si].weight = v))} />
+                        {ex.sets.length > 1 ? <RemoveButton label="Remove set" onClick={() => update((d) => void d.exercises[ei].sets.splice(si, 1))} /> : <span />}
+                      </div>
+                    ))}
+                    <button
+                      className="btn-ghost mt-1 -ml-2"
+                      onClick={() =>
+                        update((d) => {
+                          const sets = d.exercises[ei].sets;
+                          sets.push({ ...(sets[sets.length - 1] ?? { reps: null, weight: null }) });
+                        })
+                      }
+                    >
+                      <Icon name="plus" size={14} /> Add set
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-      {/* Steps */}
-      <Card title="STEPS">
-        <div className="flex items-center gap-3">
-          <NumberInput
-            value={day.steps}
-            decimals={false}
-            placeholder="0"
-            className="w-32 text-lg"
-            aria-label="Steps walked"
-            onChange={(v) => update((d) => void (d.steps = v))}
-          />
-          <span className="text-sm text-muted">of {G.STEP_GOAL.toLocaleString()} goal</span>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-track">
-          <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.min(100, ((day.steps ?? 0) / G.STEP_GOAL) * 100)}%` }} />
-        </div>
-      </Card>
+          <form
+            className="mt-3 flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addExercise(newName);
+            }}
+          >
+            <select value={newMuscle} onChange={(e) => setNewMuscle(e.target.value)} className="input w-auto" aria-label="Muscle group">
+              <option value="">Any muscle</option>
+              {G.MUSCLES.map((m) => <option key={m}>{m}</option>)}
+            </select>
+            <input list="exercise-names" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Add exercise, e.g. Bench press" className="input min-w-0 flex-1" />
+            <datalist id="exercise-names">
+              {suggestions.map((n) => <option key={n} value={n} />)}
+            </datalist>
+            <button className="btn-primary" disabled={!newName.trim()}>Add</button>
+          </form>
+          <p className="mt-2 text-xs text-faint">Weights are pre-filled from the last time you did each exercise.</p>
+        </Section>
 
-      {/* Notes */}
-      <Card title="NOTES">
-        <textarea
-          value={day.notes}
-          onChange={(e) => update((d) => void (d.notes = e.target.value))}
-          rows={2}
-          placeholder="How did it feel? Any pain, PRs, energy level…"
-          className="input text-sm"
-        />
-      </Card>
+        {/* Side column */}
+        <div className="space-y-3">
+          <Section title="Steps">
+            <div className="flex items-center gap-2">
+              <NumberInput value={day.steps} decimals={false} placeholder="0" className="w-full text-lg" aria-label="Steps walked" onChange={(v) => update((d) => void (d.steps = v))} />
+            </div>
+            <Progress value={steps} max={G.STEP_GOAL} className="mt-3" />
+            <div className="num mt-1.5 flex justify-between text-xs text-muted">
+              <span>{Math.min(100, Math.round((steps / G.STEP_GOAL) * 100))}%</span>
+              <span>min {G.STEP_GOAL.toLocaleString("en-IN")}</span>
+            </div>
+          </Section>
+
+          <Section title="Muscles trained">
+            <div className="flex flex-wrap gap-1.5">
+              {G.MUSCLES.map((m) => (
+                <button key={m} type="button" onClick={() => toggleMuscle(m)} className={day.muscles.includes(m) ? "chip-on" : "chip"}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Section title="Cardio" right={sum.distance > 0 && <span className="num text-xs text-muted">{Math.round(sum.distance * 100) / 100} km</span>}>
+            <div className="space-y-2">
+              {day.cardio.map((c, ci) => (
+                <div key={c.id} className="rounded-lg border border-line p-2">
+                  <div className="flex items-center gap-2">
+                    <select value={c.type} onChange={(e) => update((d) => void (d.cardio[ci].type = e.target.value))} className="input flex-1 py-1.5" aria-label="Cardio type">
+                      {G.CARDIO_TYPES.map((t) => <option key={t}>{t}</option>)}
+                    </select>
+                    <RemoveButton label="Remove cardio" onClick={() => update((d) => void d.cardio.splice(ci, 1))} />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2 text-sm">
+                    <NumberInput value={c.minutes} decimals={false} placeholder="0" className="w-16" aria-label="Minutes" onChange={(v) => update((d) => void (d.cardio[ci].minutes = v))} />
+                    <span className="text-muted">min</span>
+                    <NumberInput value={c.distance} placeholder="–" className="w-16" aria-label="Distance in km" onChange={(v) => update((d) => void (d.cardio[ci].distance = v))} />
+                    <span className="text-muted">km</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              className={`btn-ghost -ml-2 ${day.cardio.length ? "mt-2" : ""}`}
+              onClick={() => update((d) => void d.cardio.push({ id: G.newId(), type: d.cardio.at(-1)?.type ?? "Treadmill", minutes: null, distance: null }))}
+            >
+              <Icon name="plus" size={14} /> Add cardio
+            </button>
+          </Section>
+
+          <Section title="Notes">
+            <textarea value={day.notes} onChange={(e) => update((d) => void (d.notes = e.target.value))} rows={3} placeholder="Energy, PRs, any pain…" className="input" />
+          </Section>
+        </div>
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Modal from "@/components/Modal";
+import { PageHeader, PeriodNav } from "@/components/ui";
 import * as N from "@/lib/notes";
 import type { TaskNode } from "@/lib/notes";
 import BulkDialog from "./_components/BulkDialog";
@@ -129,25 +130,25 @@ function NotesView() {
   const row = (t: TaskNode) => <TaskRow key={t.id} node={t} depth={0} top a={actions} />;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      {/* Week header */}
-      <div className="flex items-center gap-2">
-        <button className="btn text-lg leading-none" onClick={() => go(N.addWeeks(week, -1))} aria-label="Previous week">‹</button>
-        <h1 className="flex-1 text-center text-xl font-semibold">{N.fmtRange(week)}</h1>
-        <button className="btn text-lg leading-none" onClick={() => go(nextWeek)} aria-label="Next week">›</button>
-      </div>
-      <div className="mt-1 flex items-center justify-center gap-3 text-sm text-muted">
-        <span>{sub}</span>
-        {!isThis && (
-          <button className="font-medium text-accent hover:underline" onClick={() => go(thisWeek)}>
-            Back to this week
-          </button>
-        )}
-      </div>
-      <div className="mt-2 flex justify-end gap-3 text-sm">
-        <span className="text-faint">{saving ? "Saving…" : "Saved"}</span>
-        <Link href="/notes/insights" className="font-medium text-accent hover:underline">Insights ›</Link>
-      </div>
+    <div className="mx-auto max-w-4xl">
+      <PageHeader
+        eyebrow="Notes · weekly plan"
+        title={N.fmtRange(week)}
+        subtitle={
+          <span className="inline-flex items-center gap-2">
+            {sub}
+            <span className="text-faint">·</span>
+            <span className={saving ? "text-warn" : "text-faint"}>{saving ? "Saving" : "Saved"}</span>
+          </span>
+        }
+        actions={
+          <>
+            <PeriodNav label={isThis ? "This week" : "Week"} onPrev={() => go(N.addWeeks(week, -1))} onNext={() => go(nextWeek)} prevLabel="Previous week" nextLabel="Next week" />
+            {!isThis && <button className="btn h-9" onClick={() => go(thisWeek)}>This week</button>}
+            <Link href="/notes/insights" className="btn h-9">Insights</Link>
+          </>
+        }
+      />
 
       {error && (
         <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-[#fbeae6] px-4 py-2 text-sm text-danger">
@@ -157,7 +158,7 @@ function NotesView() {
       )}
 
       {/* Progress */}
-      <div className="card mt-3 px-4 py-3">
+      <div className="card px-4 py-4">
         <div className="grid grid-cols-4">
           <Stat value={st.done} caption="done" tone={st.done ? "text-accent" : ""} />
           <Stat value={left} caption={past ? "not done" : "left"} tone={past && left ? "text-danger" : ""} />

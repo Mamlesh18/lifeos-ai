@@ -35,6 +35,9 @@ export type Goals = Record<NutrientKey, number | null>;
 
 export const EMPTY_GOALS: Goals = { kcal: null, protein: null, carbs: null, fat: null };
 
+/** Used until you change them in Goals. */
+export const DEFAULT_GOALS: Goals = { kcal: 1700, protein: 100, carbs: null, fat: null };
+
 export const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 
 export const normalizeDay = (d: Partial<DietDay> | undefined): DietDay => ({ entries: d?.entries ?? [] });

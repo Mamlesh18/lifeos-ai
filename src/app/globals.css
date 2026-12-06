@@ -1,18 +1,26 @@
 @import "tailwindcss";
 
-/* Palette carried over from the Weekly Notes desktop app. */
+/* LifeOS design tokens: cool neutral canvas, white surfaces, one emerald accent. */
 @theme {
-  --color-bg: #f6f3ee;
+  --color-bg: #f4f5f7;
   --color-card: #ffffff;
-  --color-ink: #2b2a28;
-  --color-muted: #8e8a84;
-  --color-faint: #b5b0a8;
-  --color-line: #e9e5df;
-  --color-accent: #3a8f5c;
-  --color-track: #ece8e2;
-  --color-danger: #c0533f;
-  --color-hover: #f4f1ec;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-faint: #94a3b8;
+  --color-line: #e4e7ec;
+  --color-accent: #0e7c59;
+  --color-accent-soft: #e8f4ee;
+  --color-track: #eef0f3;
+  --color-danger: #c93c3c;
+  --color-danger-soft: #fbecec;
+  --color-warn: #b45309;
+  --color-warn-soft: #fdf3e4;
+  --color-hover: #f1f3f6;
+  --color-side: #0b1220;
+  --color-side-line: #1c2536;
+  --color-side-ink: #cbd5e1;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 body {
@@ -20,19 +28,37 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "cv11", "ss01";
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-card;
+    @apply rounded-xl border border-line bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)];
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-card px-3 py-2 outline-none focus:border-accent;
+    @apply w-full rounded-lg border border-line bg-card px-3 py-2 text-sm outline-none transition placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent/15;
   }
   .btn-primary {
-    @apply rounded-lg bg-accent px-4 py-2 font-medium text-white transition hover:opacity-90 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:brightness-110 disabled:opacity-50;
   }
   .btn {
-    @apply rounded-lg border border-line bg-card px-3 py-1.5 text-sm transition hover:bg-hover;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-hover disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-medium text-accent transition hover:bg-accent-soft;
+  }
+  /* Small uppercase section label. */
+  .eyebrow {
+    @apply text-[11px] font-semibold tracking-[0.08em] text-muted uppercase;
+  }
+  /* Figures: monospaced, aligned digits. */
+  .num {
+    @apply font-mono tabular-nums tracking-tight;
+  }
+  .chip {
+    @apply rounded-full border border-line bg-card px-3 py-1 text-sm transition hover:bg-hover;
+  }
+  .chip-on {
+    @apply rounded-full border border-accent bg-accent px-3 py-1 text-sm text-white;
   }
 }

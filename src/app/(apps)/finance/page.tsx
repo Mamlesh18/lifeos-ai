@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import BarChart from "@/components/BarChart";
 import { ErrorBanner } from "@/components/DateHeader";
+import Icon from "@/components/Icon";
+import { Kpi, PageHeader, PeriodNav, Progress } from "@/components/ui";
 import { fmtDate, fmtDay, timeAgo, todayKey } from "@/lib/dates";
 import { CATEGORIES, fmtINR, isIncome, isSpend, NOT_SPEND, type Txn } from "@/lib/finance/types";
 import Balances from "./_components/Balances";
@@ -188,30 +190,32 @@ function FinanceView() {
   const filtersOn = fAccount || fCategory || fDay || query;
 
   return (
-    <div className="mx-auto max-w-4xl">
-      {/* Month header */}
-      <div className="flex items-center gap-2">
-        <button className="btn text-lg leading-none" onClick={() => go(shiftMonth(month, -1))} aria-label="Previous month">‹</button>
-        <h1 className="flex-1 text-center text-xl font-semibold">{MONTHS[mo - 1]} {y}</h1>
-        <button className="btn text-lg leading-none" onClick={() => go(shiftMonth(month, 1))} aria-label="Next month">›</button>
-      </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-muted">
-          {gmail?.length ? `Gmail synced ${timeAgo(lastSync)}` : "No Gmail connected"}
-          {month !== thisMonth && (
-            <button className="ml-3 font-medium text-accent hover:underline" onClick={() => go(thisMonth)}>This month</button>
-          )}
-        </span>
-        <div className="flex items-center gap-2">
-          <button className="btn" onClick={sync} disabled={syncing || !gmail?.length}>{syncing ? "Syncing…" : "Sync now"}</button>
-          <button className="btn-primary" onClick={() => setEditing("new")}>+ Add</button>
-          <Link href="/finance/accounts" className="font-medium text-accent hover:underline">Accounts ›</Link>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        eyebrow="Finance"
+        title={`${MONTHS[mo - 1]} ${y}`}
+        subtitle={
+          <span className="inline-flex items-center gap-1.5">
+            <span className={`h-1.5 w-1.5 rounded-full ${gmail?.length ? "bg-accent" : "bg-faint"}`} />
+            {gmail?.length ? `Gmail synced ${timeAgo(lastSync)} · SMS forwarding on` : "No Gmail connected"}
+          </span>
+        }
+        actions={
+          <>
+            <PeriodNav label={month === thisMonth ? "This month" : `${MONTHS[mo - 1].slice(0, 3)} ${y}`} onPrev={() => go(shiftMonth(month, -1))} onNext={() => go(shiftMonth(month, 1))} prevLabel="Previous month" nextLabel="Next month" />
+            {month !== thisMonth && <button className="btn h-9" onClick={() => go(thisMonth)}>This month</button>}
+            <Link href="/finance/accounts" className="btn h-9">Accounts</Link>
+            <button className="btn h-9" onClick={sync} disabled={syncing || !gmail?.length}>
+              <Icon name="sync" size={15} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing" : "Sync"}
+            </button>
+            <button className="btn-primary h-9" onClick={() => setEditing("new")}><Icon name="plus" size={15} /> Add</button>
+          </>
+        }
+      />
 
       <ErrorBanner error={error} onClose={() => setError("")} />
       {notice && (
-        <div className="mt-3 flex justify-between gap-3 rounded-xl bg-[#eef5f0] px-4 py-2 text-sm">
+        <div className="mb-3 flex justify-between gap-3 rounded-lg border border-accent/20 bg-accent-soft px-4 py-2.5 text-sm">
           <span>{notice}</span>
           <button onClick={() => setNotice("")} aria-label="Dismiss">✕</button>
         </div>
@@ -235,38 +239,28 @@ function FinanceView() {
           <Balances refreshKey={loads} />
 
           {/* Totals */}
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            {[
-              { label: "Spent", value: fmtINR(Math.round(spent)), sub: `${spend.length} payments` },
-              { label: "Received", value: fmtINR(Math.round(received)), sub: `${income.length} credits` },
-              { label: "Net", value: `${received - spent < 0 ? "−" : "+"}${fmtINR(Math.round(Math.abs(received - spent)))}`, sub: "received − spent" },
-            ].map((t) => (
-              <div key={t.label} className="card px-4 py-3">
-                <div className="text-xs text-muted">{t.label}</div>
-                <div className="text-xl font-semibold tabular-nums sm:text-2xl">{t.value}</div>
-                <div className="text-xs text-muted">{t.sub}</div>
-              </div>
-            ))}
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <Kpi label="Spent" icon="arrowUp" value={fmtINR(Math.round(spent))} hint={`${spend.length} payments`} />
+            <Kpi label="Received" icon="arrowDown" value={fmtINR(Math.round(received))} hint={`${income.length} credits`} />
+            <Kpi label="Net" icon="wallet" value={`${received - spent < 0 ? "−" : "+"}${fmtINR(Math.round(Math.abs(received - spent)))}`} tone={received - spent < 0 ? "danger" : "accent"} hint="received − spent" />
           </div>
           <p className="mt-1 text-xs text-faint">Card bill payments, self transfers and investments aren&apos;t counted as spending or income.</p>
 
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {/* Categories */}
-            <section className="card p-4">
-              <h2 className="font-semibold">Where it went</h2>
+            <section className="card p-4 sm:p-5">
+              <h2 className="eyebrow">Where it went</h2>
               <div className="mt-3 space-y-2">
                 {!cats.length && <p className="text-sm text-faint">No spending this month.</p>}
                 {cats.map(([c, v]) => (
                   <button key={c} onClick={() => setFCategory(fCategory === c ? "" : c)} className={`block w-full text-left text-sm ${fCategory && fCategory !== c ? "opacity-50" : ""}`}>
                     <div className="flex justify-between">
                       <span>{c}</span>
-                      <span className="tabular-nums">
+                      <span className="num">
                         {fmtINR(Math.round(v))} <span className="text-muted">· {Math.round((v / spent) * 100)}%</span>
                       </span>
                     </div>
-                    <div className="mt-1 h-2 rounded-full bg-track">
-                      <div className="h-2 rounded-full bg-accent" style={{ width: `${(v / maxCat) * 100}%` }} />
-                    </div>
+                    <Progress value={v} max={maxCat} className="mt-1" />
                   </button>
                 ))}
               </div>

@@ -11,7 +11,7 @@ export type GymDay = {
   notes: string;
 };
 
-export const STEP_GOAL = 10_000;
+export const STEP_GOAL = 5_000;
 
 export const MUSCLES = [
   "Chest",
@@ -119,4 +119,55 @@ export function muscleFor(days: Record<string, GymDay>, name: string) {
     if (list.some((x) => x.toLowerCase() === n)) return m;
   }
   return null;
+}
+
+// ---- Workout plans (saved routines you start with one tap) ----
+
+export type PlanItem = { name: string; muscle: string; sets: number; reps: number | null };
+export type Plan = { name: string; items: PlanItem[]; order: number };
+
+/** Shown until you save your own plans; editing one saves it. */
+export const DEFAULT_PLANS: Record<string, Plan> = {
+  chest: {
+    name: "Chest day",
+    order: 0,
+    items: [
+      { name: "Flat bench press", muscle: "Chest", sets: 4, reps: 10 },
+      { name: "Incline dumbbell press", muscle: "Chest", sets: 3, reps: 10 },
+      { name: "Chest press machine", muscle: "Chest", sets: 3, reps: 12 },
+      { name: "Pec deck", muscle: "Chest", sets: 3, reps: 12 },
+      { name: "Cable crossover", muscle: "Chest", sets: 3, reps: 12 },
+      { name: "Push-ups", muscle: "Chest", sets: 2, reps: 15 },
+    ],
+  },
+  legs: {
+    name: "Leg day",
+    order: 1,
+    items: [
+      { name: "Squat", muscle: "Legs", sets: 4, reps: 10 },
+      { name: "Leg press", muscle: "Legs", sets: 4, reps: 12 },
+      { name: "Romanian deadlift", muscle: "Legs", sets: 3, reps: 10 },
+      { name: "Leg extension", muscle: "Legs", sets: 3, reps: 12 },
+      { name: "Leg curl", muscle: "Legs", sets: 3, reps: 12 },
+      { name: "Walking lunges", muscle: "Legs", sets: 3, reps: 12 },
+      { name: "Standing calf raise", muscle: "Calves", sets: 4, reps: 15 },
+    ],
+  },
+};
+
+export const planMuscles = (p: Plan) => [...new Set(p.items.map((i) => i.muscle))];
+
+/**
+ * Exercises for a plan on a given day. Each exercise gets the planned number of sets;
+ * weights come from the last time you did it, reps from the plan.
+ */
+export function exercisesFromPlan(days: Record<string, GymDay>, plan: Plan, date: string): Exercise[] {
+  return plan.items.filter((it) => it.name.trim()).map((it) => {
+    const prev = lastTime(days, it.name, date)?.sets ?? [];
+    const sets: GymSet[] = Array.from({ length: Math.max(1, it.sets) }, (_, i) => ({
+      reps: it.reps ?? prev[i]?.reps ?? null,
+      weight: prev[i]?.weight ?? prev.at(-1)?.weight ?? null,
+    }));
+    return { id: newId(), name: it.name, muscle: it.muscle, sets };
+  });
 }

@@ -36,7 +36,7 @@ export default function NumberInput({
         setLast(v);
         onChange(v);
       }}
-      className={`rounded-md border border-line bg-card px-2 py-1 text-right tabular-nums outline-none focus:border-accent ${className}`}
+      className={`rounded-lg border border-line bg-card px-2.5 py-1.5 text-right font-mono text-sm tabular-nums outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 ${className}`}
     />
   );
 }
