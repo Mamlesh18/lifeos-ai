@@ -55,10 +55,12 @@ export default function AddFoodDialog({
     .sort((a, b) => (b[1].lastUsed ?? "").localeCompare(a[1].lastUsed ?? "") || b[1].uses - a[1].uses)
     .slice(0, 60);
 
-  const menu = CATALOG.filter((g) => group === "All" || g.group === group).map((g) => ({
+  // A search looks across every section (and matches section names too).
+  const menu = CATALOG.filter((g) => q || group === "All" || g.group === group).map((g) => ({
     group: g.group,
-    items: g.items.filter((it) => !q || it.name.toLowerCase().includes(q)),
+    items: g.items.filter((it) => !q || it.name.toLowerCase().includes(q) || g.group.toLowerCase().includes(q)),
   }));
+  const found = menu.reduce((a, g) => a + g.items.length, 0);
 
   const pick = (id: string, food?: Food) => {
     onPick(meal, id, food);
@@ -103,16 +105,28 @@ export default function AddFoodDialog({
           <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === "menu" ? "Search idli, dosa, chapati…" : "Search your foods"} className="input" />
 
           {tab === "menu" && (
-            <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
-              {["All", ...CATALOG.map((g) => g.group)].map((g) => (
-                <button key={g} type="button" onClick={() => setGroup(g)} className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-medium ${group === g ? "bg-ink text-white" : "bg-track text-muted hover:text-ink"}`}>
-                  {g}
-                </button>
-              ))}
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {["All", ...CATALOG.map((g) => g.group)].map((g) => {
+                const on = !q && group === g;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => {
+                      setGroup(g);
+                      setQuery("");
+                    }}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${on ? "bg-ink text-white" : "bg-track text-muted hover:text-ink"}`}
+                  >
+                    {g}
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          <div className="mt-2 max-h-80 overflow-y-auto">
+          <div className="mt-2 max-h-[45vh] overflow-y-auto">
+            {tab === "menu" && q && !found && <p className="px-2 py-3 text-sm text-faint">Nothing on the menu matches “{query.trim()}”. Add it as a new food below.</p>}
             {tab === "mine" && (
               <>
                 {!hasMine && <p className="px-2 py-3 text-sm text-faint">No saved foods yet. Anything you add from the menu is saved here.</p>}
@@ -123,7 +137,10 @@ export default function AddFoodDialog({
               menu.map((g) =>
                 g.items.length ? (
                   <div key={g.group} className="mb-1">
-                    <div className="eyebrow sticky top-0 bg-card px-2.5 py-1.5">{g.group}</div>
+                    <div className="eyebrow sticky top-0 flex justify-between bg-card px-2.5 py-1.5">
+                      <span>{g.group}</span>
+                      <span className="num font-normal">{g.items.length}</span>
+                    </div>
                     {g.items.map((it) => {
                       const id = catalogId(it.name);
                       const own = foods[id];
@@ -133,7 +150,7 @@ export default function AddFoodDialog({
                 ) : null,
               )}
           </div>
-          <p className="mt-2 text-[11px] text-faint">Menu values are typical home-style portions. Adjust any of them under My foods.</p>
+          <p className="mt-2 text-[11px] text-faint">Values from USDA and Indian food tables (IFCT), pack labels and chain nutrition guides. Restaurant food varies with oil and portion size. Adjust any item under My foods.</p>
           <div className="mt-3 flex items-center justify-between gap-2">
             <button type="button" className="btn-ghost -ml-2" onClick={() => setCreating(true)}>
               <Icon name="plus" size={14} /> New food{q ? ` “${query.trim()}”` : ""}
