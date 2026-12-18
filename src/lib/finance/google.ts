@@ -1,7 +1,8 @@
-// Google OAuth + Gmail REST calls (server only). Read-only scope.
+// Google OAuth + Gmail REST calls (server only). Read-only scope, plus send for the daily reminder.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
+export const SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 export const CALLBACK_PATH = "/api/finance/gmail/callback";
 
 /** Configured OAuth clients: GOOGLE_CLIENT_ID / _SECRET, GOOGLE_CLIENT_ID_2 / _SECRET_2, ... */
@@ -69,13 +70,15 @@ export function readState(state: string | null) {
 
 // ---------- OAuth flow ----------
 
-export function authUrl(clientIndex: number, origin: string) {
+/** `send` also asks to send mail (used only for the reminder email to yourself). */
+export function authUrl(clientIndex: number, origin: string, send = false) {
   const c = oauthClient(clientIndex);
   const p = new URLSearchParams({
     client_id: c.id,
     redirect_uri: origin + CALLBACK_PATH,
     response_type: "code",
-    scope: GMAIL_SCOPE,
+    scope: send ? `${GMAIL_SCOPE} ${SEND_SCOPE}` : GMAIL_SCOPE,
+    include_granted_scopes: "true",
     access_type: "offline",
     prompt: "consent select_account",
     state: makeState(clientIndex),
@@ -91,7 +94,7 @@ async function tokenRequest(body: Record<string, string>) {
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.error_description || json.error || `Token request failed (${res.status})`);
-  return json as { access_token: string; refresh_token?: string; expires_in: number };
+  return json as { access_token: string; refresh_token?: string; expires_in: number; scope?: string };
 }
 
 export function exchangeCode(clientIndex: number, code: string, origin: string) {
@@ -121,6 +124,26 @@ export async function revoke(token: string) {
 }
 
 // ---------- Gmail ----------
+
+/** Send an HTML email from the connected Gmail (needs SEND_SCOPE). */
+export async function sendMail(token: string, to: string, subject: string, html: string) {
+  const b64 = (t: string) => Buffer.from(t, "utf8").toString("base64");
+  const raw = [
+    `To: ${to}`,
+    `Subject: =?UTF-8?B?${b64(subject)}?=`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/html; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64(html).replace(/.{76}/g, "$&\r\n"),
+  ].join("\r\n");
+  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ raw: Buffer.from(raw).toString("base64url") }),
+  });
+  if (!res.ok) throw new Error(`Gmail send ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 

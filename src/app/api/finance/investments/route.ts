@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appOrigin } from "@/lib/origin";
 import { fin } from "@/lib/finance/db";
 import { cleanHolding, refreshNavs, toHolding, upstoxCreds } from "@/lib/finance/investSync";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     holdings: list.map(toHolding),
     upstox: {
       configured: Boolean(await upstoxCreds().catch(() => null)),
-      redirectUrl: `${request.nextUrl.origin}/api/finance/upstox/callback`,
+      redirectUrl: `${appOrigin(request)}/api/finance/upstox/callback`,
       connected: Boolean(up?.token && up.expires && up.expires > new Date()),
       expires: up?.expires ?? null,
       lastSyncAt: up?.lastSyncAt ?? null,

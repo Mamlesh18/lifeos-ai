@@ -6,6 +6,7 @@ export type AccountDoc = {
   _id: string; // Gmail address
   client: number; // which GOOGLE_CLIENT_ID it was connected with
   refreshToken: string; // encrypted
+  canSend?: boolean; // granted gmail.send (used for the daily reminder)
   connectedAt: Date;
   lastSyncAt: Date | null;
   lastError: string | null;
@@ -48,6 +49,10 @@ export type MetaDoc = {
   navAt?: Date | null;
   statementAsOf?: string | null;
   statementTotal?: number | null;
+  // "reminder": daily 10 PM email, sent from a connected Gmail to itself
+  enabled?: boolean;
+  from?: string | null;
+  lastSentDay?: string | null;
 };
 
 export async function fin() {

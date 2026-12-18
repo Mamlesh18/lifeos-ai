@@ -3,12 +3,13 @@ import type { NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth";
 
 // Everything requires login except the login page/API and PWA assets.
-// /api/finance/cron (Vercel scheduler) and /api/finance/sms (phone) check their own secrets.
-const PUBLIC = ["/login", "/api/auth/login", "/api/finance/cron", "/api/finance/sms"];
+// /api/finance/cron + /api/reminder (Vercel scheduler), /api/finance/sms (phone) and /api/mcp/<secret>
+// (Claude connector) check their own secrets.
+const PUBLIC = ["/login", "/api/auth/login", "/api/finance/cron", "/api/finance/sms", "/api/reminder"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (PUBLIC.includes(pathname)) return NextResponse.next();
+  if (PUBLIC.includes(pathname) || pathname.startsWith("/api/mcp/")) return NextResponse.next();
 
   if (await verifySession(request.cookies.get(SESSION_COOKIE)?.value)) {
     return NextResponse.next();

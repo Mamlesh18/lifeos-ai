@@ -30,6 +30,8 @@ Environment variables (set the same ones in Vercel → Project → Settings → 
 | `CRON_SECRET` | Guards `/api/finance/cron`, called hourly by the Vercel schedule in `vercel.json` |
 | `SMS_SECRET` | Guards `/api/finance/sms`, where the phone forwards bank SMS |
 | `UPSTOX_API_KEY`, `UPSTOX_API_SECRET` | Optional: Upstox app for live holdings on /finance/investments |
+| `MCP_SECRET` | Optional: 16+ random characters; turns on the Claude connector at `/api/mcp/<MCP_SECRET>` |
+| `APP_URL` | Optional: fixed public URL for OAuth redirects and email links (defaults to the Vercel production domain) |
 
 ## Bank SMS forwarding
 
@@ -58,6 +60,26 @@ A payment that arrives by both SMS and email is saved once. SMS that look like t
 - **Manual** holdings (digital gold, smallcase, crypto) added on the page.
 
 Mutual funds and ETFs with an ISIN are re-priced from AMFI's public NAV file at most every 6 hours.
+
+## Google sign-in
+
+- Redirect URI to register on each OAuth client: `<APP_URL>/api/finance/gmail/callback` (shown with a copy button on /finance/accounts).
+  The app always uses the production domain, so opening a preview URL no longer causes `redirect_uri_mismatch`.
+- Google expires refresh tokens after 7 days while the OAuth app is in **Testing**. Publish it
+  (Google Auth Platform → Audience → Publish app) in each project, then reconnect once.
+
+## Daily reminder (10 PM IST)
+
+`vercel.json` calls `/api/reminder` at 22:00 Asia/Kolkata (guarded by `CRON_SECRET`). It emails you, from a connected
+Gmail to that same address, what you logged today and what's missing. Turn it on under /finance/accounts → Daily reminder;
+the Gmail must first grant send permission ("Allow sending", which adds the `gmail.send` scope).
+
+## Claude connector (MCP)
+
+`/api/mcp/<MCP_SECRET>` is a stateless Streamable HTTP MCP server. Add it in Claude → Settings → Connectors → Add custom
+connector (no OAuth). Tools: `get_daily_status`; diet `get_diet_day`, `get_diet_week`, `search_foods`, `log_food`,
+`remove_food`; gym `get_gym_week`, `log_workout`; notes `get_notes`, `add_tasks`, `update_task`; finance (read-only)
+`get_spending_summary`, `list_transactions`, `get_investments`. The URL is the credential: change `MCP_SECRET` to revoke it.
 
 ## Install as an app
 

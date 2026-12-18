@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appOrigin } from "@/lib/origin";
 import { fin } from "@/lib/finance/db";
 import { encrypt, readState } from "@/lib/finance/google";
 import { upstoxExchange, upstoxExpiry } from "@/lib/finance/invest";
@@ -8,7 +9,8 @@ export const maxDuration = 60;
 
 // Upstox redirects here after login: keep the day's token (encrypted), then pull holdings.
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const origin = appOrigin(request);
   const back = (q: string) => NextResponse.redirect(`${origin}/finance/investments?${q}`);
   const state = readState(searchParams.get("state"));
   const code = searchParams.get("code");

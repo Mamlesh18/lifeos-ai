@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Modal from "@/components/Modal";
 import { timeAgo as ago } from "@/lib/dates";
+import { ClaudeCard, CopyField, ReminderCard } from "../_components/ConnectCards";
 
 type Account = {
   email: string;
@@ -13,6 +14,7 @@ type Account = {
   lastSyncAt: string | null;
   lastError: string | null;
   lastResult: string | null;
+  canSend?: boolean;
 };
 type Review = { id: string; email: string; from: string; subject: string; snippet: string; received: string };
 
@@ -21,7 +23,8 @@ const ERRORS: Record<string, string> = {
   no_refresh_token:
     "Google didn't give long-term access. Open myaccount.google.com/connections, remove LifeOS, and connect again.",
   invalid_request: "The sign-in link expired. Try again.",
-  connect_failed: "Couldn't finish connecting. Check that the redirect URI in Google Cloud matches this site.",
+  connect_failed: "Couldn't finish connecting. Check that the redirect URI below is listed in Google Cloud.",
+  redirect_uri_mismatch: "Google rejected the redirect URI. Add the URI shown below to the OAuth client in Google Cloud.",
 };
 
 export default function AccountsPage() {
@@ -34,7 +37,7 @@ export default function AccountsPage() {
 
 function AccountsView() {
   const params = useSearchParams();
-  const [data, setData] = useState<{ clients: number[]; accounts: Account[]; review: Review[] } | null>(null);
+  const [data, setData] = useState<{ clients: number[]; redirectUri: string; mcpUrl: string | null; accounts: Account[]; review: Review[] } | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string[]>([]);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -108,7 +111,12 @@ function AccountsView() {
                       Google project {a.client} · last sync {ago(a.lastSyncAt)}
                       {a.lastResult && ` · ${a.lastResult}`}
                     </div>
-                    {a.lastError && <div className="text-danger">{a.lastError}</div>}
+                    {a.lastError && (
+                      <div className="text-danger">
+                        {a.lastError}{" "}
+                        <a className="font-medium underline" href={`/api/finance/gmail/connect?client=${a.client}${a.canSend ? "&send=1" : ""}`}>Reconnect</a>
+                      </div>
+                    )}
                   </div>
                   <button className="btn shrink-0" onClick={() => setRemoving(a.email)}>Disconnect</button>
                 </div>
@@ -128,7 +136,25 @@ function AccountsView() {
               Use the project whose test users include that Gmail. Google will warn the app is unverified: choose
               Advanced → Go to LifeOS.
             </p>
+            <details className="mt-3 rounded-lg border border-line px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium">Sign-in errors or asked to reconnect every week?</summary>
+              <div className="mt-2 space-y-2 text-muted">
+                <p>
+                  <b className="text-ink">redirect_uri_mismatch:</b> in Google Cloud → APIs &amp; Services → Credentials → your OAuth
+                  client (each project you use), add exactly this under Authorized redirect URIs:
+                </p>
+                <CopyField value={data.redirectUri} />
+                <p>
+                  <b className="text-ink">Reconnect every 7 days:</b> Google expires sign-ins after 7 days while the app is in
+                  “Testing”. In Google Cloud → Google Auth Platform → Audience, press <b className="text-ink">Publish app</b> (do it in
+                  each project), then reconnect once. You don&apos;t need Google verification for your own account.
+                </p>
+              </div>
+            </details>
           </section>
+
+          <ReminderCard />
+          <ClaudeCard url={data.mcpUrl} />
 
           <section className="card mt-4 p-4">
             <h2 className="font-semibold">Needs review · {data.review.length}</h2>

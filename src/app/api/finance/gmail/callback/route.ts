@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { appOrigin } from "@/lib/origin";
 import { fin } from "@/lib/finance/db";
-import { encrypt, exchangeCode, profile, readState } from "@/lib/finance/google";
+import { SEND_SCOPE, encrypt, exchangeCode, profile, readState } from "@/lib/finance/google";
 
 // Google redirects here after consent: store the (encrypted) refresh token for this Gmail.
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const origin = appOrigin(request);
   const back = (q: string) => NextResponse.redirect(`${origin}/finance/accounts?${q}`);
 
   if (searchParams.get("error")) return back(`error=${encodeURIComponent(searchParams.get("error")!)}`);
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest) {
     await accounts.updateOne(
       { _id: emailAddress },
       {
-        $set: { client: state.clientIndex, refreshToken: encrypt(tokens.refresh_token), lastError: null },
+        $set: { client: state.clientIndex, refreshToken: encrypt(tokens.refresh_token), canSend: (tokens.scope ?? "").includes(SEND_SCOPE), lastError: null },
         $setOnInsert: { connectedAt: new Date(), lastSyncAt: null, lastResult: null },
       },
       { upsert: true },
