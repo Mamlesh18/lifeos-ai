@@ -112,6 +112,8 @@ function NotesView() {
     addSub: (id, t) => apply((ws) => N.addSubtask(ws, week, id, t)),
     move: (id) => apply((ws) => N.move(ws, week, id, thisWeek)),
     undoMove: (id) => apply((ws) => N.undoMove(ws, week, id)),
+    reorder: (id, dir) => apply((ws) => N.reorder(ws, week, id, dir)),
+    canReorder: (id, dir) => N.canReorder(weeks, week, id, dir),
     remove: (node) =>
       node.subtasks.length ? setConfirmDelete(node) : apply((ws) => N.remove(ws, week, node.id)),
     moveLabel: past && target === thisWeek ? "Move unfinished to this week" : "Move unfinished to next week",
@@ -127,7 +129,7 @@ function NotesView() {
     },
   };
 
-  const row = (t: TaskNode) => <TaskRow key={t.id} node={t} depth={0} top a={actions} />;
+  const row = (t: TaskNode, i?: number) => <TaskRow key={t.id} node={t} depth={0} top rank={i == null ? undefined : i + 1} a={actions} />;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -202,12 +204,12 @@ function NotesView() {
       {/* List */}
       <div className="card mt-3 p-2">
         <Section title={`${past ? "NOT DONE" : "TO DO"} · ${todo.length}`}>
-          {todo.length ? todo.map(row) : <Empty text={tasks.length ? "Nothing left to do." : "No tasks yet. Add one above."} />}
+          {todo.length ? todo.map((t, i) => row(t, i)) : <Empty text={tasks.length ? "Nothing left to do." : "No tasks yet. Add one above."} />}
         </Section>
         <Section title={`DONE · ${done.length}`}>
-          {done.length ? done.map(row) : <Empty text="Tick the box next to a task when you finish it." />}
+          {done.length ? done.map((t) => row(t)) : <Empty text="Tick the box next to a task when you finish it." />}
         </Section>
-        {moved.length > 0 && <Section title={`MOVED · ${moved.length}`}>{moved.map(row)}</Section>}
+        {moved.length > 0 && <Section title={`MOVED · ${moved.length}`}>{moved.map((t) => row(t))}</Section>}
       </div>
 
       {/* Next week preview */}

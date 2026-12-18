@@ -223,13 +223,16 @@ async function saveWeeks(weeks: N.Weeks, keys: string[]) {
   }
 }
 
-type TaskView = { id: string; text: string; status: N.Outcome; subtasks?: TaskView[] };
+type TaskView = { id: string; text: string; status: N.Outcome; priority?: number; subtasks?: TaskView[] };
 
+/** List order is priority: open tasks are numbered 1, 2, 3… from the top. */
 function view(nodes: N.TaskNode[], week: string, thisWeek: string): TaskView[] {
+  let rank = 0;
   return nodes.map((n) => ({
     id: n.id,
     text: n.text,
     status: N.outcome(n, week, thisWeek),
+    ...(!n.done && !n.moved_to ? { priority: ++rank } : {}),
     ...(n.subtasks.length ? { subtasks: view(n.subtasks, week, thisWeek) } : {}),
   }));
 }
@@ -276,7 +279,7 @@ export async function addTasks(text: string, opts: { date?: string; parentId?: s
   return notesWeek(week);
 }
 
-export async function updateTask(id: string, change: { done?: boolean; text?: string; remove?: boolean; moveToNextWeek?: boolean }) {
+export async function updateTask(id: string, change: { done?: boolean; text?: string; remove?: boolean; moveToNextWeek?: boolean; priority?: "up" | "down" | "top" | "bottom" }) {
   const { weeks, week, thisWeek } = await findTaskWeek(id);
   const node = [...N.walk(weeks[week])].find((n) => n.id === id)!;
   const changed: string[] = [];
@@ -284,6 +287,11 @@ export async function updateTask(id: string, change: { done?: boolean; text?: st
   else {
     if (change.text != null) changed.push(...N.editText(weeks, week, id, change.text));
     if (change.done != null && change.done !== node.done) changed.push(...N.toggle(weeks, week, id));
+    if (change.priority) {
+      const dir = change.priority === "up" || change.priority === "top" ? -1 : 1;
+      const steps = change.priority === "top" || change.priority === "bottom" ? 1000 : 1;
+      for (let i = 0; i < steps && N.canReorder(weeks, week, id, dir); i++) changed.push(...N.reorder(weeks, week, id, dir));
+    }
     if (change.moveToNextWeek) {
       const r = N.move(weeks, week, id, thisWeek);
       if (!r.length) throw new Error("Only open top-level tasks can be moved.");

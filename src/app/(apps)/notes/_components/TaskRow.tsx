@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Icon from "@/components/Icon";
 import { countNodes, fmtRange, type TaskNode } from "@/lib/notes";
 
 export type RowActions = {
@@ -11,6 +12,8 @@ export type RowActions = {
   move: (id: string) => void;
   undoMove: (id: string) => void;
   remove: (node: TaskNode) => void;
+  reorder: (id: string, dir: -1 | 1) => void;
+  canReorder: (id: string, dir: -1 | 1) => boolean;
   moveLabel: string;
   editingId: string | null;
   setEditingId: (id: string | null) => void;
@@ -72,6 +75,22 @@ function IconButton({
   );
 }
 
+function ArrowButton({ dir, disabled, onClick }: { dir: -1 | 1; disabled: boolean; onClick: () => void }) {
+  const label = dir < 0 ? "Higher priority" : "Lower priority";
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-7 w-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-accent disabled:pointer-events-none disabled:opacity-25"
+    >
+      <Icon name={dir < 0 ? "arrowUp" : "arrowDown"} size={14} />
+    </button>
+  );
+}
+
 function InlineInput({
   initial = "",
   placeholder,
@@ -110,12 +129,14 @@ export default function TaskRow({
   depth,
   top,
   frozen = false,
+  rank,
   a,
 }: {
   node: TaskNode;
   depth: number;
   top: boolean;
   frozen?: boolean;
+  rank?: number; // priority number shown on open top-level tasks
   a: RowActions;
 }) {
   const moved = !!node.moved_to;
@@ -147,6 +168,9 @@ export default function TaskRow({
             onClick={locked ? undefined : () => a.toggle(node.id)}
           />
         </div>
+        {rank != null && (
+          <span className="num mt-1 w-5 shrink-0 text-right text-xs font-semibold text-faint" title={`Priority ${rank}`}>{rank}</span>
+        )}
         <div className={`min-w-0 flex-1 ${small ? "text-sm" : ""}`}>
           {editing ? (
             <InlineInput
@@ -190,6 +214,12 @@ export default function TaskRow({
             <IconButton label="Delete" danger onClick={() => a.remove(node)}>✕</IconButton>
           )}
         </div>
+        {!locked && !node.done && (
+          <div className="flex shrink-0">
+            <ArrowButton dir={-1} disabled={!a.canReorder(node.id, -1)} onClick={() => a.reorder(node.id, -1)} />
+            <ArrowButton dir={1} disabled={!a.canReorder(node.id, 1)} onClick={() => a.reorder(node.id, 1)} />
+          </div>
+        )}
       </div>
 
       {!node.collapsed &&

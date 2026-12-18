@@ -130,7 +130,7 @@ const TOOLS: Tool[] = [
   // ----- notes -----
   {
     name: "get_notes",
-    description: "The weekly task list (Sunday–Saturday) with ids, status (done / open / moved / failed) and subtasks, plus last week's unfinished tasks.",
+    description: "The weekly task list (Sunday–Saturday) with ids, status (done / open / moved / failed) and subtasks, plus last week's unfinished tasks. Order is priority: open tasks carry priority 1 (most important), 2, 3…",
     inputSchema: obj({ date: { ...date, description: "Any day in the week (default this week)" } }),
     annotations: { title: "Notes: week", ...read },
     run: (a) => L.notesWeek(str(a.date)),
@@ -144,12 +144,13 @@ const TOOLS: Tool[] = [
   },
   {
     name: "update_task",
-    description: "Change a task by id: mark done/undone, rename, move an open task to next week, or remove it.",
+    description: "Change a task by id: mark done/undone, rename, change priority (up/down one place, or to top/bottom), move an open task to next week, or remove it.",
     inputSchema: obj(
       {
         id: { type: "string" },
         done: { type: "boolean" },
         text: { type: "string" },
+        priority: { type: "string", enum: ["up", "down", "top", "bottom"] },
         moveToNextWeek: { type: "boolean" },
         remove: { type: "boolean", description: "Delete the task and its subtasks" },
       },
@@ -161,6 +162,7 @@ const TOOLS: Tool[] = [
         done: typeof a.done === "boolean" ? a.done : undefined,
         text: str(a.text),
         moveToNextWeek: a.moveToNextWeek === true,
+        priority: ["up", "down", "top", "bottom"].includes(String(a.priority)) ? (a.priority as "up") : undefined,
         remove: a.remove === true,
       }),
   },

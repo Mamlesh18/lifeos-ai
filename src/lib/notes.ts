@@ -215,6 +215,42 @@ export function remove(weeks: Weeks, week: string, id: string) {
   return [week];
 }
 
+// ---------- priority: list order is priority (top = 1st) ----------
+
+/** Done / moved / open: reordering only swaps with a neighbour shown in the same section. */
+const group = (n: TaskNode) => (n.done ? "done" : n.moved_to ? "moved" : "open");
+
+function siblingsOf(weeks: Weeks, week: string, id: string) {
+  const path = findPath(list(weeks, week), id);
+  if (!path) return null;
+  const node = path[path.length - 1];
+  return { node, siblings: path.length > 1 ? path[path.length - 2].subtasks : list(weeks, week) };
+}
+
+/** Index of the neighbour `dir` steps away within the same section, or -1. */
+function neighbour(siblings: TaskNode[], node: TaskNode, dir: -1 | 1) {
+  for (let i = siblings.indexOf(node) + dir; i >= 0 && i < siblings.length; i += dir) {
+    if (group(siblings[i]) === group(node)) return i;
+  }
+  return -1;
+}
+
+export function canReorder(weeks: Weeks, week: string, id: string, dir: -1 | 1) {
+  const s = siblingsOf(weeks, week, id);
+  return !!s && neighbour(s.siblings, s.node, dir) >= 0;
+}
+
+/** Moves a task one place up (-1, higher priority) or down (+1) among its siblings. */
+export function reorder(weeks: Weeks, week: string, id: string, dir: -1 | 1) {
+  const s = siblingsOf(weeks, week, id);
+  if (!s) return [];
+  const j = neighbour(s.siblings, s.node, dir);
+  if (j < 0) return [];
+  const i = s.siblings.indexOf(s.node);
+  [s.siblings[i], s.siblings[j]] = [s.siblings[j], s.siblings[i]];
+  return [week];
+}
+
 /** Where "move" sends a task: next week, but never into the past. */
 export function moveTarget(week: string, thisWeek: string) {
   const next = addWeeks(week, 1);
